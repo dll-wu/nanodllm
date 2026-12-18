@@ -1,0 +1,24 @@
+\begin{table}[!t]
+\centering\begin{minipage}{10cm}
+\centering\small
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.09}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Setting & AR & Block diffusion \\
+\midrule
+Budget & 10 TPP & 30 TPP \\
+Target & Next token & Masked tokens ($1/t$ weight) \\
+Attention & Causal & Causal prefix, \\
+ & & bidirectional active block \\
+Block length & --- & 8, 16, 32 or 64 tokens \\
+\midrule
+Model size & \multicolumn{2}{c@{}}{Peak matrix LR (tokens per update)} \\
+\cmidrule(l){2-3}
+20M & 0.014 (65,536) & 0.007 (65,536) \\
+59M--477M & 0.014 (65,536) & 0.00175 (262,144) \\
+\bottomrule
+\end{tabular*}
+\caption{\textbf{Our 10/30 reference recipe.} Both stages use a dense Transformer and 1,024-token rows of ClimbMix packed by best fit. Muon updates Transformer matrices and AdamW updates embeddings and the output head. In each stage the learning rate (LR) warms up for 5\% of updates, stays at peak, then falls linearly to zero over the final 30\%. Only weights carry over.}
+\label{tab:recipe}
+\end{minipage}\end{table}

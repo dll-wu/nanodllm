@@ -36,6 +36,7 @@ def paired_comparison(candidate, reference):
             candidate["seeds"] == reference["seeds"] and candidate["plans"] == reference["plans"],
             "paired noise differs",
         )
+    require(candidate.get("prediction_protocol") == reference.get("prediction_protocol"), "prediction protocols differ")
     left, right = candidate["rows"], reference["rows"]
     for rows, report in ((left, candidate), (right, reference)):
         require(rows and len({r["id"] for r in rows}) == len(rows), "empty or duplicate row identity")
@@ -72,6 +73,7 @@ def paired_comparison(candidate, reference):
     return dict(
         schema="nanodllm.paper.corpus-paired.v1",
         kind=candidate["kind"],
+        prediction_protocol=candidate.get("prediction_protocol"),
         panel_sha256=candidate["panel_sha256"],
         candidate_sha256=candidate["checkpoint_sha256"],
         reference_sha256=reference["checkpoint_sha256"],

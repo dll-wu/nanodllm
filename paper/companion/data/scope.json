@@ -2,70 +2,91 @@
   "study-design": [
     [
       "Baseline development",
-      "20M, with a separate 37M backbone variant. Scratch budgets extend to 160 TPP.",
-      "Full-sequence reconstruction on 1,680 document starts."
-    ],
-    [
-      "Published components",
-      "Matched 20M candidate and control. Each conversion pair shares an AR parent within a seed.",
-      "Next-token prediction with the same input canvas, and reconstruction under each model's trained attention pattern where available."
+      "20M and a 37M variant. Up to 160 TPP from scratch.",
+      "1,680 passages starting at document boundaries",
+      "Full-sequence reconstruction with four shared corruption plans"
     ],
     [
       "Full-sequence transfer",
-      "Six sizes, 20M--477M. Scratch 40 versus AR 20 + diffusion 20, using AdamW.",
-      "Full-sequence diffusion bound on 1,024 packed validation rows."
+      "Six sizes, 20M to 477M. AdamW, 0/40 and 20/20.",
+      "1,024 packed rows, including mid-document starts",
+      "Full-sequence reconstruction with four corruption plans"
+    ],
+    [
+      "Published components",
+      "11 comparisons at 20M. Paired conversions share an AR or MDLM checkpoint.",
+      "The same 1,024 documents for every comparison",
+      "Next-token loss with masks to the block end and a common output vocabulary"
+    ],
+    [
+      "Mask layout",
+      "Four changes at 20M (16 seed pairs) and calibration at 135M (four pairs). Pilot with two pairs per size.",
+      "1,024 documents and 128 separate prompts. Pilot with 256 documents and 32 prompts.",
+      "Next-token loss and stopping behavior with one mask or masks to the block end"
     ],
     [
       "Block transfer",
-      "Four sizes, 20M--477M. Scratch 40 versus AR 10 + diffusion 30, using Muon.",
-      "Next-token prediction and reconstruction on the same documents. At 135M and 477M we also compare task accuracy and sampled continuations."
+      "Four sizes, 20M to 477M. Muon, 0/40, 10/30 and 20/20.",
+      "32 development and 256 held-out documents",
+      "Next-token loss over 32 tokens. Reconstruction over up to 128 tokens with two sets of 16 draws."
+    ],
+    [
+      "Tasks and generation",
+      "135M and 477M block models, 0/40 and 10/30.",
+      "21 tasks, up to 500 items each. 32 prompts, two sampling seeds.",
+      "Mean task accuracy and free generation up to 256 tokens"
     ]
   ],
   "replication-coverage": [
     [
       "LLaDA 1",
-      "Compared with scratch MDLM, sample mask rates independently across rows, raise the lower bound from 0 to 0.001, randomly crop the batch with 1\\% probability, and include MASK in the training softmax. Both arms use inverse-time weighting.",
-      "At 20 TPP the next-token loss difference was $+0.009$ BPB. The document interval includes zero."
+      "Starting from MDLM, draw mask rates independently across rows, raise the minimum rate from 0 to 0.001, randomly crop the batch with 1\\% probability and include MASK in the training softmax. Both use inverse-time weighting.",
+      "At 20 TPP the changes were $-0.006$ and $+0.011$ BPB, one per seed."
     ],
     [
       "LLaDA 1.5",
       "Compare preference-loss estimators on the same 32 fixed preference pairs.",
-      "Sharing noise between policy and reference reduced estimator variance. We did not train a preference-optimized model."
+      "Sharing noise between policy and reference reduced estimator variance. We tested the estimator without training a preference model."
     ],
     [
       "LLaDA 2.0",
-      "Grow block length from 1 to 1,024, hold there, then shrink to 32. Compare with fixed length 32. Both receive AR10, 28 TPP of conversion and a final 2 TPP at length 32.",
-      "The curriculum raised next-token loss in both seeds. Mean conversion time fell from 52.4 to 40.7 minutes."
+      "Grow the block length from 1 to 1,024, hold it there, then shrink it to 32. Compare with fixed length 32. Both use 10 TPP of AR, 28 TPP of conversion and a final 2 TPP at length 32.",
+      "With masks to the block end, the curriculum raised loss in both pilot seeds and all 16 confirmation seeds."
     ],
     [
       "LLaDA 2.1",
-      "Train a model to replace visible tokens as well as fill masks. Test repairs against the original text and test whether clean drafts survive.",
-      "Repair improved on familiar grounded formats. Transfer to ordinary text remained weak."
+      "Train the model to replace visible tokens as well as fill masks. Measure how often it restores the original text and preserves correct drafts.",
+      "Repair improved on familiar formats with supporting context. Transfer to ordinary text remained weak."
     ],
     [
       "LLaDA 2.2",
-      "Reconstruct delete/merge-style edits and compare with positional repair using the same action vocabulary.",
-      "General structural repair remained weak. Unspecified training choices limit fidelity to the published system."
+      "Compare deletion and merging with repairs at fixed positions using the same action vocabulary.",
+      "Structural repair remained weak. Some training details were unspecified in the published account."
     ],
     [
       "BD3-LM",
-      "Compare block-noise calibration with a fixed mask-probability range at 20 TPP.",
-      "Calibration lowered next-token loss with masks to the block end. Using one mask reversed the ranking in both seeds."
+      "Compare a calibrated range of masking probabilities with a fixed range at 20 TPP.",
+      "Calibration lowered next-token loss with masks to the block end. One mask reversed the ranking in both pilot seeds and 15 of 16 confirmation seeds."
     ],
     [
       "Fast-dLLM-v2",
-      "Compare two complementary, block-aligned masked views and shifted targets with fixed-block conversion from the same AR10 parent.",
-      "Lower next-token loss at equal source tokens. The smaller difference at matched estimated compute has an interval spanning zero."
+      "Compare complementary masks and shifted targets with fixed-block conversion from the same AR checkpoint.",
+      "Fast-v2 lowered loss in both seeds at equal token budgets and at approximately equal conversion FLOPs."
     ],
     [
       "Adaptive Block Diffusion \\citep{jain2026adaptive}",
-      "Compare variable partitions with fixed blocks after MDLM initialization.",
-      "The ordering differed between next-token prediction and reconstruction."
+      "Vary block boundaries after MDLM pretraining. Compare with fixed length 32.",
+      "Next-token loss fell in all three pairs under both mask layouts."
     ],
     [
       "WeDLM",
-      "Compare reordered attention with a bidirectional-current-block control.",
-      "Next-token loss favored reordering in a single-seed screen. Serving performance was outside this test."
+      "Reorder tokens and use causal attention in the active block.",
+      "Loss rose by 0.0033 BPB with masks to the block end, but fell by 0.018 BPB with one mask."
+    ],
+    [
+      "Efficient-DLM \\citep{fu2026efficientdlm}",
+      "Favor masking later tokens in each block at fixed mask count.",
+      "Loss rose slightly relative to uniform masking in all three pairs with masks to the block end."
     ]
   ]
 }

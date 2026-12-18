@@ -87,10 +87,19 @@ def block_intervals(records):
 
     development = {}
     for key, pair in records["development"].items():
-        protocol = "document_order" if key == "d4" else "d8" if key.startswith("d8-") else "large"
+        protocol = "document_order" if pair["seed"] == 2026111201 else "d8" if key.startswith("d8-") else "large"
         development[key] = reduce_pair(pair, protocol)
     held = {
         profile: {"comparisons": {k: reduce_pair(pair, "document_order") for k, pair in arms.items()}}
         for profile, arms in records["holdout"].items()
     }
-    return development, {"primary_metrics": ["common/block_end", "native/mean_eval_seeds"], "runs": held}
+    allocations = [
+        {
+            **{k: row[k] for k in ("depth", "seed", "conversion_lr")},
+            "metrics": reduce_pair(row["pair"], "document_order"),
+        }
+        for row in records["allocations"]
+    ]
+    for profile, result in held.items():
+        result["documents"] = len(next(iter(records["holdout"][profile].values()))["strata"])
+    return development, allocations, {"primary_metrics": ["common/block_end", "native/mean_eval_seeds"], "runs": held}

@@ -12,6 +12,25 @@ from nanodllm.tasks.scoring import exact_completion, rank_candidates
 from scripts.tasks_demo import create
 
 
+def test_shared_crops_preserve_frozen_roster_identity(tmp_path):
+    from nanodllm.tasks.data import check_study_tokenizer, is_study_roster
+
+    path = study_roster()
+    assert is_study_roster(path)
+    with pytest.raises(ValueError, match="pinned tokenizer"):
+        check_study_tokenizer(path, "bad")
+    prior = json.loads(path.read_text())
+    expected = next(t for t in prior["tasks"] if t["label"] == "hellaswag")
+    assert expected["prepared_inputs_sha256"] == "c107aee09e91dfc22cf59badf409fe62b399540f358e33a6c08f69db106c2c0b"
+    actual = {s["label"]: s for s in read_roster(path)}
+    expected["prepared_inputs_sha256"] = "ae32d97883fd9490960de347a4f45590324132f6db8aaa9cf8917c408b789d4a"
+    assert actual == {s["label"]: s for s in prior["tasks"]}
+    custom = tmp_path / "custom.json"
+    expected["prepared_inputs_sha256"] = "a" * 64
+    custom.write_text(json.dumps(prior))
+    assert next(t for t in read_roster(custom) if t["label"] == "hellaswag") == expected
+
+
 def test_roster_counts_and_corrected_boundaries(tmp_path):
     rows = read_roster(study_roster())
     assert len(rows) == 21 and sum(s["selected_count"] for s in rows) == 8845
@@ -163,3 +182,19 @@ def test_overlap_preserving_bootstrap_and_archive_input(tmp_path):
     result = paired(left, right, draws=127)
     assert result["results"]["mean_nelbo__block_full_mask"]["raw"]["ci95_pp"] == [0, 0]
     assert result["primary_by_task"]["a"]["gained"] == result["primary_by_task"]["a"]["lost"] == 1
+
+
+def test_multiple_choice_shares_the_longest_options_aligned_crop():
+    from nanodllm.runtime.core_prompting import MultipleChoiceItem, prepare_example
+
+    options = ("ab", "xyz" * 5)
+    item = MultipleChoiceItem("q" * 60, options, 0)
+    answer = prepare_example(
+        item, ByteTokenizer(), delimiter="", max_tokens=64, crop_multiple=16, mc_span_policy="context_boundary"
+    )
+    a, b = answer.sequences
+    assert a.cropped_tokens == b.cropped_tokens == 16
+    assert a.start == b.start == 45
+    assert a.tokens[: a.start] == b.tokens[: b.start]
+    assert a.tokens[a.start :] == tuple(ByteTokenizer().encode(options[0]))
+    assert b.tokens[b.start :] == tuple(ByteTokenizer().encode(options[1]))

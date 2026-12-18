@@ -99,6 +99,10 @@ def test_compact_evidence_reproduces_all_six_paired_comparisons():
     wrong[1]["ar_parent_sha256"] = "different"
     with pytest.raises(ValueError, match="parent"):
         compare(wrong, reports("revised_fixed"))
+    mixed = reports("short_fastv2")
+    mixed[0]["prediction_protocol"] = "active-block-v2"
+    with pytest.raises(ValueError, match="prediction protocols"):
+        compare(mixed, reports("revised_fixed"))
 
 
 @pytest.fixture
@@ -133,8 +137,11 @@ def tiny(tmp_path):
             continue
         spec = json.loads(path.read_text())
         for stage in [*spec["arms"].values(), *([spec["tail"]] if "tail" in spec else [])]:
+            partition = {
+                k: v for k, v in stage["overrides"].get("train", {}).items() if k.startswith("bd3lm_partition_")
+            }
             stage["overrides"].update(
-                train={"num_steps": 1, "target_tokens": 320, "eval_every": -1, "save_every": -1},
+                train={"num_steps": 1, "target_tokens": 320, "eval_every": -1, "save_every": -1, **partition},
                 runtime={"compile": False},
                 eval={"enabled": False},
             )
@@ -153,9 +160,9 @@ def tiny(tmp_path):
         torch.set_num_threads(previous)
 
 
-def launch(folder, study, arm, parent=None):
+def launch(folder, study, arm, parent=None, *, seed=48):
     output = folder / (study + "-" + arm)
-    args = ["train", str(folder / (study + ".json")), arm, "--seed", "48", "--output", str(output)]
+    args = ["train", str(folder / (study + ".json")), arm, "--seed", str(seed), "--output", str(output)]
     if parent:
         args += ["--trusted-ar-parent", str(parent), "--parent-sha256", file_sha256(parent)]
     main(args)
@@ -213,3 +220,103 @@ def test_cpu_training_controls_tail_and_portable_scores(tiny, capsys):
                 str(path),
             ]
         )
+
+
+@pytest.mark.parametrize(("study", "arm"), [("llada1", "mdlm"), ("fastv2", "full")])
+def test_hf_component_roundtrip(tiny, write_tokenizer, monkeypatch, capsys, study, arm):
+    from nanodllm.evaluation.checkpoint import load_tokenizer
+    from recipes import data
+
+    tok = tiny / "tok"
+    write_tokenizer(tok, ["one", "two"])
+    for shard in ("train", "val"):
+        pq.write_table(pa.table({"text": ["one two " * 120, "two one " * 380] * 5}), tiny / f"{shard}.parquet")
+    cfg = json.loads((tiny / "base.json").read_text())
+    cfg["data"].update(tokenizer="hf", tokenizer_path=str(tok))
+    (tiny / "base.json").write_text(json.dumps(cfg))
+
+    # Substitute the small fixture only at the paper-specific asset inventory boundary.
+    def verify_fixture(expected):
+        def verify(path):
+            assert path.samefile(expected)
+
+        return verify
+
+    monkeypatch.setattr(data, "verify_corpus", verify_fixture(tiny / "train.parquet"))
+    monkeypatch.setattr(data, "verify_tokenizer", verify_fixture(tok))
+    parent = launch(tiny, "ar10", "parent") / "main/model.pt" if study == "fastv2" else None
+    run = launch(tiny, study, arm, parent) / "main"
+    checkpoint = run / "model.pt"
+    weights = run / "test.weights.pt"
+    export_weights(checkpoint, weights, expected_source_sha256=file_sha256(checkpoint), tokenizer_path=tok)
+    panel = prepare("dev32", tiny / "val.parquet", load_tokenizer(tok), reference=False, per_stratum=1)
+    path = tiny / "panel.pt"
+    torch.save(panel, path)
+    capsys.readouterr()
+    main(
+        [
+            "eval",
+            "--weights",
+            str(weights),
+            "--endpoint",
+            str(run / "component.json"),
+            "--panel",
+            str(path),
+            "--tokenizer-dir",
+            str(tok),
+        ]
+    )
+    scores = json.loads(capsys.readouterr().out)
+    assert scores["targets"] == 64 and math.isfinite(scores["common_bpb"]["block_end"])
+    assert scores["distinct_one_mask_readout"] == (study != "fastv2")
+    bad = tiny / "wrong"
+    write_tokenizer(bad, ["two", "one"])
+    with pytest.raises(ValueError, match="differ"):
+        export_weights(
+            checkpoint, run / "bad.weights.pt", expected_source_sha256=file_sha256(checkpoint), tokenizer_path=bad
+        )
+
+
+@pytest.mark.parametrize("seed", range(101, 117))
+def test_confirmation_lineages(seed):
+    shuffle = 319180585 + 4 * seed
+    parent = resolve(CONFIG / "ar10.json", "parent", seed, "run")[0].config
+    assert parent.data.shuffle_seed == shuffle and not parent.eval.enabled and parent.train.eval_every == -1
+    for arm in ("fixed", "calibrated"):
+        cfg = resolve(CONFIG / "bd3.json", arm, seed, "run")[0].config
+        assert cfg.data.shuffle_seed == shuffle and cfg.train.num_steps == 3520
+    for arm, mode, lengths in (
+        ("fixed_bl32", "fixed", []),
+        ("mixed_bl", "mixed", [8, 16, 32, 64]),
+        ("irregular_bl", "irregular", [8, 64]),
+    ):
+        cfg = resolve(CONFIG / "blocks.json", arm, seed, "run")[0].config
+        assert cfg.runtime.model_seed == cfg.runtime.training_seed == seed
+        assert cfg.model.bd3lm_clean_stream_mode == "causal"
+        assert cfg.data.shuffle_seed == shuffle + 1
+        assert cfg.train.bd3lm_partition_mode == mode
+        assert cfg.train.bd3lm_partition_lengths == lengths
+        assert cfg.train.bd3lm_partition_seed == (20261102 + seed if lengths else 0)
+        assert cfg.train.num_steps == 5280
+    for arm in ("fixed", "curriculum"):
+        stage, tail = resolve(CONFIG / "llada2.json", arm, seed, "run")
+        assert stage.config.data.shuffle_seed == shuffle + 1
+        assert tail.config.data.shuffle_seed == shuffle + 2
+        assert stage.config.train.num_steps + tail.config.train.num_steps == 5280
+
+
+def test_no_mixed_confirmation_and_pilot_seeds():
+    with pytest.raises(ValueError, match="confirmation"):
+        resolve(CONFIG / "fastv2.json", "full", 101, "run")
+    with pytest.raises(ValueError, match="confirmation"):
+        resolve(CONFIG / "blocks.json", "mixed_bl", 48, "run")
+
+
+def test_confirmation_conversion_cpu(tiny):
+    parent = launch(tiny, "ar10", "parent", seed=101) / "main/model.pt"
+    for arm in ("fixed_bl32", "mixed_bl", "irregular_bl"):
+        folder = launch(tiny, "blocks", arm, parent, seed=101)
+        receipt = json.loads((folder / "main/component.json").read_text())
+        assert receipt["ar_parent_sha256"] == file_sha256(parent)
+        assert receipt["seed"] == 101 and receipt["arm"] == "blocks/" + arm
+        assert (folder / "main/model.pt").is_file()

@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 import stat
 import subprocess
 import tarfile
@@ -37,7 +38,7 @@ TOP = {
     "pretrain.py",
     ".github/workflows/quality.yml",
 }
-TASK_DRAWS = "paper/companion/data/task-draws.npz"
+NUMERICAL_ARCHIVES = {"paper/companion/data/task-draws.npz", "paper/companion/data/confirmation.json.gz"}
 VENDOR_LICENSE = "nanodllm/runtime/vendor/nanochat/LICENSE"
 FORBIDDEN = {
     ".git",
@@ -81,7 +82,7 @@ def inventories(root, commit):
         group = path.parts[0]
         if (
             name not in TOP
-            and name not in {VENDOR_LICENSE, TASK_DRAWS}
+            and name not in {VENDOR_LICENSE, *NUMERICAL_ARCHIVES}
             and path.suffix not in SOURCE_SUFFIXES.get(group, ())
         ):
             continue
@@ -101,9 +102,15 @@ def inventories(root, commit):
         elif mode not in {"100644", "100755"}:
             raise ValueError(f"unsupported Git entry: {name}")
         source[name] = blob
-        if name in {"pretrain.py", VENDOR_LICENSE, TASK_DRAWS} or path.suffix in WHEEL_SUFFIXES.get(group, ()):
+        if name in {"pretrain.py", VENDOR_LICENSE, *NUMERICAL_ARCHIVES} or path.suffix in WHEEL_SUFFIXES.get(group, ()):
             wheel[name] = blob
-    missing = (TOP | {VENDOR_LICENSE}) - source.keys()
+    # Earlier editions ship a different set of observations. Always consult the selected commit.
+    required = TOP | {VENDOR_LICENSE}
+    manifest = source.get("paper/companion/manifest.json")
+    if manifest:
+        inputs = json.loads(subprocess.check_output(["git", "cat-file", "blob", manifest], cwd=root))["inputs"]
+        required.update(f"paper/companion/data/{name}" for name in inputs)
+    missing = required - source.keys()
     if missing:
         raise ValueError(f"required public files missing from Git: {sorted(missing)}")
 

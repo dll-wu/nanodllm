@@ -1,8 +1,14 @@
-# Reproducing the 20M component comparisons
+# Training 20M components
 
-The four studies use training seeds **48 and 49**. Train each conversion arm from the same completed AR10 checkpoint within its seed. Train the two AR10 parents independently. The evaluator reports teacher-forced next-token bits per byte (BPB) for both the primary block-end canvas and the one-MASK sensitivity check. The numerical companion can reproduce the published reductions without training a model. [Component measurements](../../paper/companion/data/components.json) · [Paired per-document losses](../../paper/companion/data/component-losses.json)
+Use seeds **101–116** for the [confirmation runs](#mask-layout-confirmation) or **48 and 49** for the earlier pilots. The table below uses the earlier 32-document evaluation panel. For the draft's 11 comparisons on 1,024 documents, use the [numerical companion](../../paper/results.md). It also covers the separate mask-layout confirmation at 20M and 135M.
 
-| Study file | Control arm | Candidate arm | Updates per seed after initialization | Published candidate minus control BPB, paired document 95% interval |
+Specialized single-device runs embed their data and tokenizer identities in the training checkpoint. Export checks these identities against the local tokenizer. The metadata supports export and evaluation and does not enable resuming a specialized run.
+
+## Two-seed pilots
+
+The four pilot studies use training seeds **48 and 49**. Train each conversion arm from the same completed AR10 checkpoint within its seed. Train the two AR10 parents independently. The evaluator reports teacher-forced next-token bits per byte (BPB) for both the primary block-end canvas and the one-MASK sensitivity check. The numerical companion can reproduce the published reductions without training a model. [Component measurements](../../paper/companion/data/components.json) · [Paired per-document losses](../../paper/companion/data/component-losses.json)
+
+| Study file | Control arm | Candidate arm | Updates per seed after initialization | Historical candidate minus control BPB, paired document 95% interval |
 | --- | --- | --- | --- | --- |
 | `bd3.json` | `fixed` | `calibrated` | 3,520 each from scratch | −0.052 [−0.067, −0.038] |
 | `llada1.json` | `mdlm` | `masking` | 3,520 each from scratch | +0.009 [−0.006, +0.025] |
@@ -11,7 +17,9 @@ The four studies use training seeds **48 and 49**. Train each conversion arm fro
 | `fastv2.json` | `block-causal` | same `full` checkpoint | 5,280 each from AR10 | −0.019 [−0.033, −0.007] |
 | `fastv2.json` | same `block-causal` checkpoint | `matched` | 5,280 control, 1,817 candidate from AR10 | −0.011 [−0.0236, +0.0005] |
 
-## Training
+The table preserves the original evaluation. Current scoring keeps revealed positions in the active block through its boundary. Recompute the `token-causal` control and its paired candidate together when using this version. The Fast-v2 input pads to the boundary internally even for the one-mask request, so the two readouts are equivalent for that candidate.
+
+## Setup and training
 
 The plain transformer has four layers, width 256, four heads, a 1,024-wide squared-ReLU MLP, a 1,024-token source context and a 32,768-token vocabulary. Its 19,922,944 parameters include 11,534,336 counted for tokens per parameter (TPP). Each update consumes 65,536 allocated source positions on one rank, in four microbatches of 16 rows. One TPP is exactly 176 updates. Best-fit packing resets positions and isolates documents. BOS is protected and natural EOS is eligible. The 10% continuation augmentation protects a sampled prefix of 12.5–75% of the row. These choices apply across arms. [Shared config](base.json)
 
@@ -92,7 +100,7 @@ nanodllm-components compare \
   --control runs/components/bd3-fixed-48/main/scores.json runs/components/bd3-fixed-49/main/scores.json
 ```
 
-The primary score sums content NLL over documents and divides by total content bytes times ln 2. Previously scored gold tokens enter the prefix, while the next unknown and its future remain masked. The secondary conditional NELBO uses up to 128 continuation tokens, 16 permuted midpoint draws per evaluation seed (2026110201 and 2026110202), and batches of four. It uses full noise support even for calibrated BD3. Full-sequence arms reconstruct the whole suffix together, while block arms condition each block on earlier gold blocks. Fast-v2 uses shifted, unweighted CE and has no reported native bound. The comparison resamples the same documents 10,000 times across both fitted seeds. Its interval describes document uncertainty conditional on those fits. [Paired reduction](../../paper/companion/intervals.py)
+The primary score sums content NLL over documents and divides by total content bytes times ln 2. Revealed gold tokens stay in the current active block until it is complete. The secondary reconstruction score excludes zero-byte targets such as EOS from the numerator while keeping them eligible for masking. This content-only diagnostic uses up to 128 continuation tokens, 16 permuted midpoint draws per evaluation seed (2026110201 and 2026110202), and batches of four. It uses full noise support even for calibrated BD3. Full-sequence arms reconstruct the whole suffix together, while block arms condition each block on earlier gold blocks. Fast-v2 uses shifted, unweighted CE and has no reported native bound. It pads both layouts through the block boundary, so only the block-end comparison is meaningful (`distinct_one_mask_readout=false`). The comparison resamples the same documents 10,000 times across both fitted seeds. Its interval describes document uncertainty conditional on those fits. [Paired reduction](../../paper/companion/intervals.py)
 
 ## SFT, preference estimation and editing
 
@@ -114,3 +122,47 @@ python -m paper.companion --check
 ```
 
 The CPU tests use a byte tokenizer, generated local Parquet, a small transformer and shortened schedules. They exercise both trainers, calibration, the shared tail, the shifted projection, export and scoring of all endpoints, and the six paired reductions against the compact evidence. Reproducing the training trajectories and paper scores requires the full local inputs and scientific budgets.
+
+## Mask-layout confirmation
+
+Use the corpus and tokenizer environment variables above. Each of the 16 seeds trains seven diffusion checkpoints and one AR parent. Choose one seed for a test. Use each seed from 101 through 116 for the full study. The seed determines initialization, training RNG and the shuffles for the main and final stages.
+
+| Preset | Arms | Training budget |
+| --- | --- | --- |
+| `bd3.json` | `fixed`, `calibrated` | 20 TPP each from scratch |
+| `ar10.json` | `parent` | 10 TPP, once per seed |
+| `blocks.json` | `fixed_bl32`, `mixed_bl`, `irregular_bl` | 30 TPP each from that seed's AR parent |
+| `llada2.json` | `fixed`, `curriculum` | 28 TPP from the same AR parent, then 2 TPP at length 32 |
+
+For example, inspect the mixed-length configuration without starting training.
+
+```sh
+nanodllm-components show recipes/components/blocks.json mixed_bl --seed 101
+```
+
+The following Bash example trains one complete set on a single GPU. Each arm needs a new output directory.
+
+```bash
+set -e
+seed=101
+dir="runs/confirmation-$seed"
+for arm in fixed calibrated; do
+  nanodllm-components train recipes/components/bd3.json "$arm" \
+    --seed "$seed" --output "$dir/bd3-$arm"
+done
+nanodllm-components train recipes/components/ar10.json parent \
+  --seed "$seed" --output "$dir/ar10"
+parent="$dir/ar10/main/model.pt"
+sha=$(python -c 'import json, sys; print(json.load(open(sys.argv[1]))["source_sha256"])' "$dir/ar10/main/component.json")
+for pair in blocks/fixed_bl32 blocks/mixed_bl blocks/irregular_bl llada2/fixed llada2/curriculum; do
+  preset=$(dirname "$pair")
+  arm=$(basename "$pair")
+  nanodllm-components train "recipes/components/$preset.json" "$arm" \
+    --seed "$seed" --output "$dir/$pair" \
+    --trusted-ar-parent "$parent" --parent-sha256 "$sha"
+done
+```
+
+All three `blocks.json` arms use causal attention over completed tokens. The fixed control uses 32-token blocks, the mixed arm draws one length from 8, 16, 32 and 64 per update, and the irregular arm draws lengths from 8 through 64 within sequences. The `llada2.json` pair uses block-causal clean attention and a separate control. The confirmation uses shuffle seed `319180585 + 4 × seed` for AR and BD3, then offsets of 1 for conversions and 2 for their tails. The variable partitions use seed `20261102 + seed`. Periodic validation is disabled for the confirmation AR parent.
+
+The component `eval` command scores the small development panel, and `compare` pairs the two pilot seeds. For the recorded 1,024-document confirmation and the separate free-generation panel, use `python -m paper.companion --output build/paper-results`. The public bundle contains the measurements needed for that analysis. It omits the original model weights and text.

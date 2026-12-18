@@ -86,13 +86,10 @@ def render(d):
     ]
     table(
         "d4-development-seeds",
-        "Paired evidence for selected development steps.",
+        "Reconstruction loss across training seeds at 20M and 37M.",
         ["Comparison", "Seed", "Control BPB", "Candidate BPB", r"$\Delta$ BPB"],
         rows,
-        "Each checkpoint is scored on the same 1,680 document starts. Negative differences favor the candidate. "
-        "Optimizer comparisons use TPP20 and separately selected rates, including auxiliary-group changes in the native/role-specific contrast. "
-        "Allocation and backbone comparisons include parent cost at total TPP40; the backbone comparison changes both stages and the total parameter count. "
-        "Fresh seeds 48/49 confirm allocation, whereas the backbone comparison uses 47/48. Reused controls are not new independent runs; two seeds are not a precise variance estimate.",
+        "Each row compares two models on the same 1,680 passages. Negative differences favor the first recipe named. We selected learning rates separately for each optimizer at 20 TPP. The two AdamW configurations also differ in their settings for individual parameter groups. Allocation and backbone comparisons count AR pretraining within 40 TPP. The backbone variant changes both stages and adds parameters. Some comparisons share a control. Two seeds give limited information about training variability.",
         "lrrrr",
     )
 

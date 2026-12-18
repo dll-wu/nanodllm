@@ -9,9 +9,11 @@ from .reproduce import ROOT, reproduce, sha256
 
 def verify():
     manifest = json.loads((ROOT / "manifest.json").read_bytes())
-    inputs = {p.name: sha256(p.read_bytes()) for p in (ROOT / "data").glob("*.json")}
-    plan = ROOT / "data" / "task-draws.npz"
-    inputs[plan.name] = sha256(plan.read_bytes())
+    inputs = {
+        path.name: sha256(path.read_bytes())
+        for path in (ROOT / "data").iterdir()
+        if path.is_file() and not path.name.startswith(".")
+    }
     if inputs != manifest["inputs"]:
         raise ValueError("Numerical inputs differ from the pinned public snapshots")
     outputs, stats = reproduce()
@@ -39,7 +41,7 @@ def main():
             path = args.output / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content.encode("utf-8"))
-    print(f"Verified {len(outputs)} TeX files for 7 paper figures, 13 paper tables and supplementary exhibits.")
+    print(f"Verified {len(outputs)} TeX files for 9 paper figures, 21 paper tables and supplementary exhibits.")
 
 
 if __name__ == "__main__":

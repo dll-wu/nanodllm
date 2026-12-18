@@ -1,6 +1,14 @@
-# Local paper release candidate
+# December paper companion
 
-This candidate updates the July preview at `d7690ed21384caf3ea5a0a1fb2fd8eab23b85b95`. Its reusable paper trainer and numerical operators were selected from research revision `0a046040e47542040c332d3d1881ca522b83577e`. The package and citation metadata identify the candidate as `1.0.0rc1`. No published tag is implied.
+This source revision updates the November public snapshot (`69f4f58`). It retains the trainer port from research revision `0a046040e47542040c332d3d1881ca522b83577e` and incorporates the scoring corrections through `9fbcb4281db0d193b2e28838ec9bd305119abc27`. The package and citation metadata identify this candidate as `1.0.0rc2`. There is no new release tag.
+
+## Changes affecting comparisons
+
+- Block prediction now keeps revealed tokens inside the bidirectional active block until it closes. The comparison command checks the `active-block-v2` protocol. Recompute both sides of an older comparison before using it with new scores.
+- Reconstruction reports the loss on content tokens using the content byte denominator. The task adapter uses the same cropped context for all options. Specialized component checkpoints record data and tokenizer identities for export.
+- The December numerical companion includes the shared 1,024-document screen, the mask-layout confirmations and the block 20/20 follow-up. Figure 3 retains the numerical scores and omits example text. The earlier development tables appear separately. [Result coverage](results.md)
+
+## Package contents
 
 | Area | Public implementation and evidence |
 | --- | --- |
@@ -20,7 +28,7 @@ Run the lint, test and distribution checks from [packaging](../docs/architecture
 
 The GPU runs underlying the paper are historical measurements. Accelerator throughput, BF16 compilation, peak memory, NCCL and the large checkpoint replays require separate target-hardware qualification of this export. The checkpoint and data guides specify the material needed for those checks.
 
-The numerical companion checks 67 TeX files, covering seven figures, thirteen tables and supplementary exhibits. Figure 2 has a parent-lineage caption correction, and Figure 3 omits the prompt and generation excerpts. See [reproduction boundaries](results.md). The portable tokenizer digest was also verified on the original tokenizer with a locally trained tiny checkpoint. Its exported model produced identical CPU logits.
+The companion verifies 83 TeX files covering nine figures, 21 tables and additional exhibits. The CPU quickstart checks a fresh two-update training run, generation, panel construction and scoring. The tokenizer and accelerator checks described above apply to the original training export.
 
 ## Maintaining the public export
 

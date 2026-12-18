@@ -1,63 +1,48 @@
-\begin{figure*}[!t]
+\begin{figure}[!t]
+\centering\begin{minipage}{10cm}
 \centering
-\input{figures/evaluation-marks}
-\begin{minipage}[t]{0.405\textwidth}
-\raggedright\small
-\textbf{A. The input reverses the model ranking}\par
-\smallskip
-Both models score the token under the outlined mask after the same prefix. Points show next-token loss in bits per byte (lower is better).\par
-\medskip
-\centering
-\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
-  token/.style={fill=black!6,rounded corners=1pt,minimum height=.38cm,inner xsep=2pt,font=\footnotesize},
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize,inner sep=0pt,
+  token/.style={fill=black!6,rounded corners=1pt,minimum height=.38cm,inner xsep=2pt},
   target/.style={token,draw=black!85,fill=white,line width=.75pt,font=\bfseries\footnotesize}]
-\def\one{1.30}
-\def\many{4.62}
-% Each input heads one column. The guide passes through both measurements.
-\foreach \x/\heading in {\one/One mask,\many/Masks to block end}{
-  \node[font=\bfseries\footnotesize] at (\x,3.63) {\heading};
-  \draw[black!32] ({\x-1.19},2.79)--({\x+1.19},2.79);
-  \draw[black!24] (\x,2.79)--(\x,.02);}
-\node[token,anchor=east] at ({\one+.15},3.13) {prefix};
-\node[target,anchor=west] at ({\one+.19},3.13) {M};
-\matrix[column sep=2.5pt,inner sep=0pt,ampersand replacement=\&] at (\many,3.13) {
+\colorlet{single}{black!75}
+\colorlet{boundary}{blue!68!black}
+\fill[single] (.46,1.86) rectangle ++(.13,.13);
+\node[anchor=west,text=single,font=\bfseries\footnotesize] at (.68,1.925) {One mask};
+\fill[boundary] (3.58,1.925) circle (2.1pt);
+\node[anchor=west,text=boundary,font=\bfseries\footnotesize] at (3.75,1.925) {Masks to block end};
+\node[token,anchor=east] at (1.34,1.46) {prefix};
+\node[target,anchor=west] at (1.41,1.46) {M};
+\matrix[column sep=2.5pt,ampersand replacement=\&] at (5.08,1.46) {
   \node[token] {prefix}; \& \node[target] {M}; \& \node[token] {M}; \&
-  \node[font=\footnotesize] {$\cdots$}; \& \node[token] {M}; \\
+  \node[font=\scriptsize] {$\cdots$}; \& \node[token] {M}; \\
 };
-\def\noiseline#1#2#3#4#5#6{
-  \coordinate (first) at (\one,{.15+5.65*(#5-1.30)});
-  \coordinate (last) at (\many,{.15+5.65*(#6-1.30)});
-  \draw[#1,thick,#2] (first)--(last);
-  \foreach \point in {first,last}{\node[shape=#3,fill=#1,inner sep=0pt,minimum size=4pt] at (\point) {};}
-  \node[left=4pt,text=#1,inner sep=0pt] at (first) {#5};
-  \node[right=4pt,text=#1,inner sep=0pt] at (last) {#6};
-  \node[anchor=west,xshift=4pt,#4,text=#1,inner sep=0pt,font=\footnotesize] at (first) {\modelname};}
-\def\fixednoise#1#2{\def\modelname{Fixed noise range}\noiseline{black!75}{dashed}{rectangle}{yshift=-.47cm}{#1}{#2}}
-\def\calibratednoise#1#2{\def\modelname{Calibrated range}\noiseline{blue!75!black}{solid}{circle}{yshift=.10cm}{#1}{#2}}
-\drawnoise
+\begin{scope}[shift={(3.72,0)},x=9.55cm]
+\foreach \top/\bottom in {.37/-2.80,-3.55/-4.29}{
+  \foreach \pos in {-.1,.1,.2}
+     \draw[black!15] (\pos,\top)--(\pos,\bottom);
+  \draw[black!55,line width=.5pt] (0,\top)--(0,\bottom);}
+\foreach \pos/\tick in {-.1/{-0.1},0/0,.1/{+0.1},.2/{+0.2}}
+  \node[font=\scriptsize] at (\pos,-4.51) {$\tick$};
+\foreach \pos in {-.405,-1.215,-2.025}
+  \draw[black!13] (-.389,\pos)--(.391,\pos);
+\foreach \pos/\titletext in {.78/{20M parameters, 16 training seeds},-3.10/{135M parameters, 4 training seeds}}{
+  \fill[black!5] (-.39,{\pos-.24}) rectangle (.392,{\pos+.24});
+  \node[anchor=west,font=\bfseries\footnotesize] at (-.382,\pos) {\titletext};}
+\def\contrastname#1#2{\node[anchor=west] at (-.387,#1) {#2};}
+\def\errormark#1#2#3#4#5{
+  \draw[#5,line width=.85pt] (#2,#1)--(#3,#1);
+  \foreach \pos in {#2,#3}\draw[#5,line width=.55pt] (\pos,{#1-.045})--(\pos,{#1+.045});
+  \node[anchor=east,text=#5,font=\scriptsize] at (.39,#1) {$#4$};}
+\def\singlemark#1#2#3#4#5{
+  \errormark{#1}{#3}{#4}{#5}{single}
+  \fill[single] (#2,#1) ++(-1.75pt,-1.75pt) rectangle ++(3.5pt,3.5pt);}
+\def\blockmark#1#2#3#4#5{
+  \errormark{#1}{#3}{#4}{#5}{boundary}
+  \fill[boundary] (#2,#1) circle (2pt);}
+\input{figures/confirmation-marks}
+\node at (0,-4.90) {Change in next-token loss (BPB)};
+\end{scope}
 \end{tikzpicture}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.555\textwidth}
-\raggedright\small
-\textbf{B. The reference model favors repetition}\par
-\smallskip
-The two decoding policies use the same checkpoint, prompt and sampling seed.\par
-\medskip
-\noindent\textbf{Reuse the proposed token}\hfill{\footnotesize Full-text perplexity \textbf{\reusesampleppl}}\par
-\smallskip
-\noindent\textbf{Draw a fresh token}\hfill{\footnotesize Full-text perplexity \textbf{\freshsampleppl}}\par
-\medskip
-\noindent\textbf{Across all 32 prompts}\par
-\smallskip
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
-\toprule
-& Reuse proposal & Fresh draw \\
-\midrule
-Repeated four-grams & \reuserepeatrange & \textbf{\freshrepeatrange} \\
-Reference perplexity & \textbf{\reusepplrange} & \freshpplrange \\
-\bottomrule
-\end{tabular*}
-\end{minipage}
-\caption{\textbf{Evaluation can reverse the choice of training method or decoder.} A averages next-token loss over 32 documents and two 20M checkpoints per noise policy. B holds the 20M checkpoint, prompt and sampling seed fixed. Both decoders sample without truncation and select up to four positions per pass. One keeps the proposals and the other redraws them \citep{zhang2026generatedtext}. Gemma 4 31B scores complete continuations. Ranges span two training seeds (32 prompts, two draws each). Bold marks the lower value.}
+\caption[Evaluate training recipes with the mask layout used for generation.]{\textbf{Evaluate training recipes with the mask layout used for generation.} At 20M we rescore the first four rows of Table~\ref{tab:component-budget}. We score the outlined mask, then append the reference token. Negative values favor the training change. Bars show 95\% intervals from resampling training seeds and 1,024 documents. Some intervals are narrower than the plotting symbols.}
 \label{fig:evaluation-choices}
-\end{figure*}
+\end{minipage}\end{figure}

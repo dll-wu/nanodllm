@@ -9,6 +9,7 @@ import numpy as np
 import torch
 from nanodllm.evaluation.block import (
     BLOCK_SEEDS,
+    PREDICTION_PROTOCOL,
     active_logits,
     categorical_metrics,
     common_prediction,
@@ -23,6 +24,7 @@ from .fastv2 import forward_block_logits
 def _full_bound(model, row, policy, seed):
     """A full-sequence arm masks the entire continuation in one draw, including partial final blocks."""
     gold = torch.tensor(row["gold_ids"], device=device_of(model))
+    content = gold.new_tensor(row["gold_token_bytes"]).gt(0)
     prefix = gold.new_tensor([row["prefix_ids"]])
     rng = generator_for(row["id"], seed, "native_nelbo/block/0")
     draws = 16
@@ -34,7 +36,7 @@ def _full_bound(model, row, policy, seed):
         active = gold.expand(len(t), -1).masked_fill(selected, model.config.mask_token_id)
         logits = active_logits(model, prefix.expand(len(t), -1), active, policy, time=t)
         ce = F.cross_entropy(logits.flatten(0, 1), gold.repeat(len(t)), reduction="none").view_as(active)
-        nats += float((ce * (selected / t[:, None])).sum()) / draws
+        nats += float((ce * ((selected & content[None]) / t[:, None])).sum()) / draws
     return nats
 
 
@@ -91,7 +93,7 @@ def score_panel(model, rows, *, objective):
                     nats = _full_bound(model, row, policy, seed)
                 else:
                     nats = conditional_native_nelbo(model, row, policy=policy, seed=seed, draws=16, batch_size=4)[
-                        "nats"
+                        "content_nats"
                     ]
                 native[str(seed)] = nats
         result.append(
@@ -107,6 +109,8 @@ def score_panel(model, rows, *, objective):
         raise ValueError("expected distinct panel documents")
     total_bytes = sum(r["content_bytes"] for r in result)
     return {
+        "prediction_protocol": PREDICTION_PROTOCOL,
+        "distinct_one_mask_readout": objective != "B3",
         "documents": result,
         "targets": len(result) * 32,
         "content_bytes": total_bytes,
@@ -133,6 +137,9 @@ def compare(candidate, control):
         ("fastv2/full", "fastv2/block-causal"),
         ("fastv2/matched", "fastv2/block-causal"),
     }
+    protocols = {row.get("prediction_protocol") for row in (*candidate, *control)}
+    if len(protocols) != 1:
+        raise ValueError("prediction protocols differ")
     docs = sizes = contrast = panel_id = None
     diffs = []
     for a, b, seed in zip(
@@ -178,6 +185,7 @@ def compare(candidate, control):
     by_seed = delta.sum(axis=1) / denom.sum()
     samples = delta.mean(axis=0)[indices].sum(axis=1) / denom[indices].sum(axis=1)
     return {
+        "prediction_protocol": protocols.pop(),
         "candidate": contrast[0],
         "control": contrast[1],
         "seeds": [48, 49],

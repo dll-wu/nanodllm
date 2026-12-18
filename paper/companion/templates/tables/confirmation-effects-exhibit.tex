@@ -1,0 +1,15 @@
+\begin{table*}
+\input{tables/confirmation-effects}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrc@{}}
+\toprule
+Size & Training change & One mask & To block end & Interaction & $p$ \\
+\midrule
+\confirmationrows
+\bottomrule
+\end{tabular*}
+\caption{\textbf{Changing the evaluation layout.} Entries are paired differences in next-token BPB with 95\% intervals. Negative values in the first two numeric columns favor the training change. A positive interaction means the change looks less favorable with masks through the block end. The $p$-values test interactions.}
+\label{tab:confirmation-effects}
+\end{table*}

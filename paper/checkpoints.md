@@ -1,6 +1,6 @@
 # Paper checkpoint catalog
 
-The release provides training profiles and checkpoint identities. The inspected evidence contains completion receipts for 203 profile entries, representing 200 distinct final trainer files. Three profiles reuse an endpoint from another comparison. The archived identities below come from those receipts. The inspected release materials contain no original paper weight files or public download locations. A user can train the profiles locally and export the resulting models. [Training recipes](training.md)
+This catalog covers the original training profiles. The additional checkpoints used in the December confirmation and allocation analyses are outside this inventory. The inspected evidence contains completion receipts for 203 profile entries, representing 200 distinct final trainer files. Three profiles reuse an endpoint from another comparison. The archived identities below come from those receipts. The inspected release materials contain no original paper weight files or public download locations. A user can train the profiles locally and export the resulting models. [Training recipes](training.md)
 
 ```sh
 nanodllm-recipes list --include-paper --checkpoints

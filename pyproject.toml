@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nano-dllm"
-version = "1.0.0rc1"
+version = "1.0.0rc2"
 description = "Research code for training masked discrete diffusion language models"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -76,7 +76,7 @@ namespaces = false
 "recipes" = ["*.json", "profiles/*.json", "preview/*.json"]
 "recipes.components" = ["*.json"]
 "paper" = ["profiles/*.json", "panels/*.json", "tasks/*.json"]
-"paper.companion" = ["data/*.json", "data/task-draws.npz", "manifest.json", "templates/**/*.tex", "templates/*.tex"]
+"paper.companion" = ["data/*.json", "data/task-draws.npz", "data/confirmation.json.gz", "manifest.json", "templates/**/*.tex", "templates/*.tex"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

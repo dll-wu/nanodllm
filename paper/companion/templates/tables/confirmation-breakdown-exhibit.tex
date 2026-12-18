@@ -1,0 +1,15 @@
+\begin{table*}
+\input{tables/confirmation-breakdown}
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+Size & Training change & Cost of continuing & Conditional token loss & Share from stopping (\%) \\
+\midrule
+\confirmationrows
+\bottomrule
+\end{tabular*}
+\caption{\textbf{Contributions to the interaction in BPB.} The last column divides the change in the cost of continuing by the total interaction. We recompute the ratio in each paired bootstrap draw and omit it when the total's interval includes zero. Brackets give pointwise 95\% intervals.}
+\label{tab:confirmation-breakdown}
+\end{table*}

@@ -1,0 +1,17 @@
+\begin{table*}
+\input{tables/confirmation-generation}
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrrrr@{}}
+\toprule
+& & \multicolumn{2}{c}{Median tokens} & \multicolumn{2}{c}{Empty (\%)} & \multicolumn{2}{c}{At cap (\%)} & Final slot \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Size & Training & One & End & One & End & One & End & End only \\
+\midrule
+\confirmationrows
+\bottomrule
+\end{tabular*}
+\caption{\textbf{Stopping on the separate generation panel.} One denotes one mask and End denotes masks through the block end. Each layout pools 4,096 continuations per training condition at 20M and 1,024 at 135M. The last column counts stops in the final slot of a block out of all observed stops. Prompts recur across seeds, so these are descriptive frequencies.}
+\label{tab:confirmation-generation}
+\end{table*}

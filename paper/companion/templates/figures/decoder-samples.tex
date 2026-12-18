@@ -1,0 +1,20 @@
+\begin{figure}[!htb]
+\centering\begin{minipage}{10cm}
+\input{figures/evaluation-marks}
+\raggedright\small
+\smallskip
+\noindent\textbf{Reuse the proposed token}\hfill{\footnotesize Full-text PPL \reusesampleppl}\par
+\smallskip
+\noindent\textbf{Draw a fresh token}\hfill{\footnotesize Full-text PPL \freshsampleppl}\par
+\smallskip
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Across 32 prompts & Reuse & Fresh draw \\
+\midrule
+Repeated four-grams & \reuserepeatrange & \textbf{\freshrepeatrange} \\
+Reference perplexity & \textbf{\reusepplrange} & \freshpplrange \\
+\bottomrule
+\end{tabular*}
+\caption{\textbf{The reference model assigns lower perplexity to the more repetitive continuations.} The two example scores above use the same prompt, checkpoint and sampling seed. We omit the prompt and generated text. Gemma 4 31B scores the complete continuations. Ranges span two 20M checkpoints, each with two draws per prompt. Bold marks the lower value.}
+\label{fig:decoder-samples}
+\end{minipage}\end{figure}

@@ -1,0 +1,18 @@
+\begin{table}[!t]
+\centering\begin{minipage}{10cm}
+\input{tables/allocation-rows}
+\centering\small
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.22}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{\hspace{9pt}}rrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Next-token loss} & \multicolumn{3}{c@{}}{Reconstruction} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Size & 0/40 & 10/30 & 20/20 & 0/40 & 10/30 & 20/20 \\
+\midrule
+\exhibitrows
+\bottomrule
+\end{tabular*}
+\caption{\textbf{Block diffusion at 40 TPP.} Columns give AR/diffusion splits. We report BPB on 256 held-out documents, averaging three matched seeds at 59M and using one seed at each other size. Next-token scoring masks to the block boundary. Bold marks the lowest loss per size and metric at the precision shown.}
+\label{tab:allocation-summary}
+\end{minipage}\end{table}

@@ -2,7 +2,7 @@
 
 from statistics import mean
 
-from .formatting import bpb, bpb_delta, bpb_interval
+from .formatting import bpb, bpb_delta, bpb_interval, marked_delta
 from .tables import add_table
 
 
@@ -120,7 +120,7 @@ def render(block):
         "block-intervals",
         ["Size", "Seed", "Readout", r"$\Delta$ BPB", "Document 95\\% interval"],
         cirows,
-        "Conversion minus scratch on the balanced panel. Intervals use paired length-stratified document bootstrap replicates at fixed checkpoints (2,000 at 20M and 5,000 at larger sizes). They do not estimate training-seed population uncertainty or correct for repeated selection/multiple comparisons. Both panels are already opened development data.",
+        "Conversion minus scratch on the balanced panel. Intervals use paired length-stratified document bootstrap replicates at fixed checkpoints (2,000 draws per comparison). They do not estimate training-seed population uncertainty or correct for repeated selection/multiple comparisons. These are development documents.",
         "llrrr",
     )
 
@@ -219,7 +219,7 @@ def render(block):
         "block-tasks",
         ["Task", "Type", "Items", r"$b_j$ \%", "135M S \\%", "135M C \\%", "477M S \\%", "477M C \\%"],
         tasks,
-        "Complete primary21-task panel for current block models. S: scratch40; C: AR10+block30. The fixed baseline b used for centering is listed explicitly. Exact is gold-length token-exact completion with earlier blocks gold; Rank is candidate ranking. Neither measures free-running answer termination. Values across depths share examples and templates. Jeopardy is excluded. HellaSwag few/zero-shot are two scores on overlapping examples.",
+        r"Accuracy on 21 tasks for models trained from scratch (S) and with the 10/30 split (C). Both sizes use the same examples and templates. We report the baseline $b_j$ used for centering. Exact requires a token-for-token match given the answer length and any earlier reference blocks. Rank compares candidate answers. Both protocols supply the answer boundaries. We exclude Jeopardy. The two HellaSwag variants share examples.",
         "llrrrrrr",
     )
 
@@ -297,7 +297,7 @@ def render(block):
 
     # A small dependency-free scientific figure: two separately labelled estimands.
     fig = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\small]"]
-    for j, (metric, title) in enumerate((("common", "Common next-token BPB"), ("native", "Native block-bound BPB"))):
+    for j, (metric, title) in enumerate((("common", "Next-token loss (BPB)"), ("native", "Reconstruction loss (BPB)"))):
         x0 = j * 7.9
         fig += [f"\\begin{{scope}}[shift={{({x0},0)}}]", f"\\node[font=\\bfseries] at (3,3.75) {{{title}}};"]
 
@@ -332,9 +332,9 @@ def render(block):
                 fig.append(f"\\node[draw={color},fill={fill},{mark},inner sep={size}] at ({x},{y:.6f}) {{}};")
         fig.append(r"\end{scope}")
     for x, label, color, mark, line, fill in (
-        (1.7, "Scratch40", "blue!70!black", "circle", "solid", "white"),
-        (5.6, "AR10+block30", "teal!80!black", "rectangle", "solid", "teal!80!black"),
-        (10.4, "AR10 parent", "black!65", "diamond", "dashed", "black!65"),
+        (1.7, "Scratch (0/40)", "blue!70!black", "circle", "solid", "white"),
+        (5.6, "10/30", "teal!80!black", "rectangle", "solid", "teal!80!black"),
+        (10.4, "AR parent (10 TPP)", "black!65", "diamond", "dashed", "black!65"),
     ):
         fig += [
             f"\\draw[thick,{color},{line}] ({x},-.78)--({x + 0.6},-.78);",
@@ -359,40 +359,43 @@ def render(block):
             rate = (
                 "0.007" if profile == "d4" else {"lr0035": "0.0035", "lr00175": "0.00175", "conversion": "0.00175"}[arm]
             )
-            row = [size, seed, rate]
-            for metric in holdout["primary_metrics"]:
+            scores = []
+            contrasts = []
+            for metric in ("common/legacy", *holdout["primary_metrics"]):
                 m = metrics[metric]
-                row.extend(
-                    [
-                        bpb(m["reference_bpb"]),
-                        bpb(m["candidate_bpb"]),
-                        "$" + bpb_delta(m["delta_bpb"]) + "$",
-                        "$" + bpb_interval(*m["confidence_interval_bpb"]) + "$",
-                    ]
-                )
-            holdout_rows.append(row)
+                scores.append(f"{bpb(m['reference_bpb'])} / {bpb(m['candidate_bpb'])}")
+                delta = marked_delta(m["delta_bpb"], *m["confidence_interval_bpb"])
+                interval = bpb_interval(*m["confidence_interval_bpb"])
+                contrasts.append(rf"${delta}\;{interval}$")
+            spacing = r"\addlinespace[2pt]" if holdout_rows else ""
+            holdout_rows.append([spacing + size, seed, rate, *scores])
+            holdout_rows.append(["", "", r"$\Delta$ [95\% CI]", *contrasts])
     table(
         "block-holdout",
-        [
-            "Size",
-            "Seed",
-            "Conv. LR",
-            "Scratch",
-            "Conv.",
-            r"$\Delta$",
-            r"95\% CI",
-            "Scratch",
-            "Conv.",
-            r"$\Delta$",
-            r"95\% CI",
-        ],
+        ["Size", "Seed", "Conv. LR", "One mask", "To block end", "Reconstruction"],
         holdout_rows,
-        r"\textbf{Frozen-checkpoint replay on the same 256 held-out documents.} Scores are bits per byte; differences are conversion minus scratch. Intervals use 2,000 paired document resamples within source-length strata, conditional on the weights and fixed evaluation noise. The scratch learning rate is 0.007 throughout.",
-        "llrrrrrrrrr",
+        r"\textbf{Prediction and reconstruction on 256 held-out documents.} The first two scores differ only in the masks after the target. Each pair of rows gives BPB for training from scratch and for 10/30, then their difference (10/30 minus scratch). Bold differences have 95\% intervals excluding zero, based on 2,000 paired document resamples within length groups. Models trained from scratch use learning rate 0.007 at every size.",
+        "llrrrr",
+        padding=4,
+        groups=(r" & & & \multicolumn{2}{c}{Next-token prediction} & \\" + "\n" + r"\cmidrule(lr){4-5}" + "\n"),
+    )
+
+    allocation_rows = []
+    for pair in block["block_allocation"]:
+        depth, seed, rate = pair["depth"], pair["seed"], pair["conversion_lr"]
+        row = [sizes[depth], str(seed), str(rate)]
+        for key in ("common/block_end", "native/mean_eval_seeds", "common/legacy"):
+            metric = pair["metrics"][key]
+            delta = metric["delta_bpb"]
+            limits = metric["confidence_interval_bpb"]
+            row.append(rf"${marked_delta(delta, *limits)}\;{bpb_interval(*limits)}$")
+        allocation_rows.append(row)
+    table(
+        "block-allocation",
+        ["Size", "Seed", "Conv. LR", "Next token, block end", "Reconstruction", "Next token, one mask"],
+        allocation_rows,
+        r"\textbf{Changing the share of AR pretraining at 40 TPP.} Entries give BPB for 20/20 minus BPB for 10/30. Negative values favor spending half the budget on AR. Bold differences have paired 95\% document-bootstrap intervals excluding zero. The block-end and reconstruction scores were the two primary outcomes. The one-mask score tests sensitivity to the mask layout.",
+        "llrccc",
         padding=3,
-        groups=(
-            r" & & & \multicolumn{4}{c}{Block-aligned next token} & \multicolumn{4}{c}{Native reconstruction} \\"
-            "\n" + r"\cmidrule(lr){4-7}\cmidrule(lr){8-11}" + "\n"
-        ),
     )
     return outputs

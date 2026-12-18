@@ -30,6 +30,34 @@ LABELS = {
 def render(data):
     outputs = {}
     table = partial(add_table, outputs, "components")
+    common = data["common_panel"]
+    scores = common["block_end_bpb"]
+    earlier_rows = []
+    for key, label in (
+        ("fast_original", "Fast-v2, original control"),
+        ("fast_revised", "Fast-v2, revised control"),
+        ("matched_compute", "Fast-v2, matched FLOPs"),
+        ("llada1", "LLaDA 1 masking"),
+        ("adaptive", "Adaptive blocks"),
+        ("wedlm", "WeDLM ordering"),
+        ("efficient", "Efficient-DLM masking"),
+    ):
+        row = common["contrasts"][key]
+        ids = row["seeds"]
+        averages = [bpb(mean(scores[f"{row[arm]}-s{i}"] for i in ids)) for arm in ("control", "candidate")]
+        changes = row["no_mask"]["block_end"]["delta_by_seed"]
+        earlier_rows.append(
+            [label, ", ".join(map(str, ids)), *averages, ", ".join(f"${bpb_delta(v)}$" for v in changes)]
+        )
+    table(
+        "component-seed-replay",
+        "Individual differences for Table~\\ref{tab:component-budget}.",
+        ["Comparison", "Seeds", "Control", "Candidate", r"$\Delta$BPB by seed"],
+        earlier_rows,
+        "Scores average BPB across seeds. Differences use unrounded scores in seed order. The first two rows share a candidate and rows 2 and 3 share a control.",
+        "llrrl",
+    )
+
     pred = {}
     for row in data["predictive"]:
         if (
@@ -96,15 +124,15 @@ def render(data):
             "Document 95\\% interval",
         ],
         overview,
-        "Common left-context BPB with a matched BL32 canvas; lower is better. Control/candidate columns average training seeds 48/49; differences are candidate minus control. The interval resamples documents jointly across these fitted seeds, not a training-population interval. Each row has its own matched control and budget; rows are not a common-cost leaderboard. Appendix~\\ref{app:replication-refresh} gives native scores, generation and protocol limits.",
+        "Common left-context BPB with a matched BL32 canvas; lower is better. Control/candidate columns average training seeds 48/49; differences are candidate minus control. The interval resamples documents jointly across these fitted seeds, not a training-population interval. Each row has its own matched control and budget; rows are not a common-cost leaderboard. This historical 32-document panel predates the 1,024-document comparison in Table~\\ref{tab:component-budget}.",
         "lrrrrr",
     )
     table(
         "replication-refresh-seeds",
-        "Per-seed matched prediction and native bounds.",
+        "Loss in bits per byte by training seed.",
         ["Comparison", "Seed", "Common ctrl.", "Common cand.", "Native ctrl.", "Native cand."],
         seeds,
-        "Fresh-panel primary inference policy, BL32 end-padded common prediction. Native columns are conditional NELBO BPB, a separate sampled quantity. Fast-v2 has no comparable native-bound entry. Corrected fixed/curriculum endpoints include the identical TPP2 tail; native fixed-block/Fast-v2 endpoints do not. No cross-row ranking or equivalence of these readouts is implied.",
+        "Within each row, compare the candidate with its control. The common score is next-token loss with masks through the end of the 32-token block. The native score is the reconstruction bound under the model's own attention pattern, where available. Both models in the curriculum comparison finish with 2 TPP at fixed block length. The Fast-v2 pair omits this stage.",
         "lrrrrr",
     )
     generation_rows = []
@@ -148,7 +176,8 @@ def render(data):
     cost_rows, sample_rows = [], []
     for method, label in (("fixed", "Fixed BL32"), ("fastv2", "Fast-v2")):
         for seed in (48, 49):
-            train, prediction = training[method, seed], compute_pred[method, seed]
+            train = training[method, seed]
+            endpoint = "revised_fixed" if method == "fixed" else "short_fastv2"
             cost_rows.append(
                 [
                     label,
@@ -157,7 +186,7 @@ def render(data):
                     str(train["steps"]),
                     f"{train['estimated_flops'] / 1e16:.4f}",
                     f"{train['training_minutes']:.2f}",
-                    bpb(prediction["content_bpb"]),
+                    bpb(scores[f"{endpoint}-s{seed}"]),
                 ]
             )
         for k in (1, 4):
@@ -187,9 +216,10 @@ def render(data):
     table(
         "fastv2-compute",
         "Fast-v2 at approximately matched conversion compute.",
-        ["Arm", "Seed", "Child TPP", "Updates", r"FLOPs/$10^{16}$", "Train min.", "Common BPB"],
+        ["Recipe", "Seed", "Conversion TPP", "Updates", r"FLOPs/$10^{16}$", "Train min.", "Block-end BPB"],
         cost_rows,
-        "Each pair reuses the same independently trained AR10 parent; parent cost is shared and excluded from the displayed conversion FLOPs/time. Fixed BL32 uses block-causal clean attention, and neither arm has a separate tail. Dense forward/backward matrix-work estimates include both views and alignment but exclude optimizer, pointwise and evaluation work. Fast-v2 uses 0.83--0.84\\% more estimated work. Each arm has one A100 and one A800 40GB run, crossed over seeds; timing is observational. The common prediction panel is now opened development data.",
+        "Each pair shares a 10 TPP AR parent. Fast-v2 uses 0.83--0.84\\% more estimated conversion FLOPs. Timings mix A100 and A800 GPUs. "
+        r"Fast-v2 pads every input to the block boundary, so there is no distinct one-mask result.",
         "lrrrrrr",
     )
     table(

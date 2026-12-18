@@ -70,6 +70,8 @@ def task_scores(groups_by_depth, panels, *, draws=None):
             entry["delta_raw_pp"] = 100 * (
                 entry["conversion"]["mean_raw_accuracy"] - entry["scratch"]["mean_raw_accuracy"]
             )
+            entry["non_improving_draws"] = int(np.count_nonzero(boots[:, 2 * j] <= 0))
+            entry["draws"] = len(boots)
             entry["conditional_raw_95ci_pp"] = (100 * np.quantile(boots[:, 2 * j], [0.025, 0.975])).tolist()
             entry["conditional_centered_v2_95ci_pp"] = (100 * np.quantile(boots[:, 2 * j + 1], [0.025, 0.975])).tolist()
             aggregates["__".join(pair)] = entry

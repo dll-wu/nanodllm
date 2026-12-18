@@ -19,6 +19,6 @@
 \draw[flow] (append) -- node[lab,left]{next block} (cache);
 \draw[flow] (final.south east) -- ++(0.25,-0.5) -| node[lab,pos=0.4,below]{EOS / cap} (stop.south);
 \end{tikzpicture}
-\caption{\textbf{Flexible block generation with causal-prefix reuse.} Blue boxes contain clean reusable state; orange boxes contain temporary denoising state. The active block can change length between iterations of the outer loop. Only a clean causal append creates entries for future blocks; the final denoising pass cannot be cached directly. Prefix prefill occurs once before this loop.}
+\caption{\textbf{Reusing the prefix across blocks.} We cache the prompt once. Blue boxes show reusable states and orange boxes show temporary states during denoising. Blocks can vary in length. A separate causal pass over each completed block produces the keys and values that future blocks can reuse.}
 \label{fig:block-cache}
 \end{figure*}

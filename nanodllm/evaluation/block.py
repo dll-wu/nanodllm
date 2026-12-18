@@ -8,6 +8,7 @@ import torch.nn.functional as F
 from ..runtime.replication_eval_support import device_of, generator_for
 
 BLOCK_SEEDS = (2026110201, 2026110202)
+PREDICTION_PROTOCOL = "active-block-v2"
 
 
 def token_ids(values, *, name, vocab_size, allow_empty=False):
@@ -82,8 +83,12 @@ def next_token_logits(model, prefix, policy):
     count = 1
     if policy.get("common_canvas") == "block_end":
         count = policy["block_length"] - prefix.shape[1] % policy["block_length"]
-    active = prefix.new_full((prefix.shape[0], count), model.config.mask_token_id)
-    return active_logits(model, prefix, active, policy)[:, 0]
+    # Keep revealed gold in the bidirectional noisy stream until this block closes.
+    offset = prefix.shape[1] % policy["block_length"] if policy["topology"] == "causal_prefix" else 0
+    completed = prefix.shape[1] - offset
+    masks = prefix.new_full((prefix.shape[0], count), model.config.mask_token_id)
+    active = torch.cat((prefix[:, completed:], masks), dim=1) if offset else masks
+    return active_logits(model, prefix[:, :completed], active, policy)[:, offset]
 
 
 def categorical_metrics(logits, target):
@@ -124,7 +129,7 @@ def common_prediction(model, row, *, policy, common_tokens=32):
     positions = []
     for offset in range(count):
         # The next unknown token never enters its own input, nor does any future
-        # gold. Previously scored targets form the teacher-forced clean past.
+        # gold. Visible gold in the active block can still attend to the masks.
         context = torch.tensor([prefix + targets[:offset]], device=device_of(model))
         logits = next_token_logits(model, context, policy)[0]
         score = categorical_metrics(logits, targets[offset])
@@ -249,8 +254,8 @@ def block_scores(loaded, prompts, *, block_length=32, batch_size=4):
                 value = conditional_native_nelbo(
                     model, prompt, policy=policy, seed=seed, draws=16, batch_size=batch_size
                 )
-                metrics[f"native/{seed}"] = [value["nats"], value["bytes"]]
-                estimates.append(value["nats"])
+                metrics[f"native/{seed}"] = [value["content_nats"], value["bytes"]]
+                estimates.append(value["content_nats"])
             metrics["native/mean_eval_seeds"] = [sum(estimates) / len(estimates), sum(prompt["gold_token_bytes"])]
         records.append(dict(id=prompt["id"], stratum=prompt["length_stratum"], metrics=metrics))
     return records

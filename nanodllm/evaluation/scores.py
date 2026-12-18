@@ -11,7 +11,7 @@ from ..runtime.nelbo_time_sampling import build_nelbo_time_plan
 from ..runtime.noise import MDLMNoise
 from ..runtime.training_objective import _sequence_major_nelbo_corruption_plan
 from .ar import score_corpus as score_ar
-from .block import BLOCK_SEEDS, block_scores
+from .block import BLOCK_SEEDS, PREDICTION_PROTOCOL, block_scores
 from .bos import score_corpus as score_bos
 from .panels import FULL_SEEDS, FrozenInputs, reference_manifest
 
@@ -140,6 +140,7 @@ def score_panel(loaded, panel, *, device="cpu", dtype="float32", db=None, manife
     seeds = [] if config.causal else list(FULL_SEEDS if kind in ("packed", "bos") else BLOCK_SEEDS)
     return dict(
         schema=REPORT_SCHEMA,
+        prediction_protocol=PREDICTION_PROTOCOL if kind not in ("packed", "bos") else None,
         kind=kind,
         reference=panel["reference"],
         panel_sha256=panel["panel_sha256"],

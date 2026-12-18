@@ -15,11 +15,13 @@ import numpy as np
 import torch
 from nanodllm.runtime.checkpoint_load_binding import load_checkpoint_with_optional_binding
 from nanodllm.runtime.data import build_tokenizer, build_train_loader
-from nanodllm.runtime.data_identity import build_data_identity
 from nanodllm.runtime.model import DiffusionConfig, DiffusionTransformer
 from nanodllm.runtime.telemetry import append_jsonl, write_json_atomic
+from nanodllm.runtime.training_checkpoint import _resume_trajectory_contract
+from nanodllm.runtime.training_data_identity import _prepare_data_identity
 from nanodllm.runtime.training_optim import _set_optimizer_lrs, _zero_grad, make_optimizer
 from nanodllm.runtime.training_plan import (
+    _lr_schedule_telemetry,
     _resolve_diffusion_config,
     _resolved_warmup_steps,
     _training_budget,
@@ -45,7 +47,7 @@ def read_ar_parent(path, sha256, *, seed, expected_tokens=115343360, expected_st
         raise ValueError("expected a completed AR10 parent with the reference source budget")
     if (cfg["runtime"]["model_seed"], cfg["runtime"]["training_seed"]) != (seed, seed):
         raise ValueError("parent and conversion seeds differ")
-    return {k: parent[k] for k in ("model_state_dict", "config", "train_config")}
+    return {k: parent[k] for k in ("model_state_dict", "config", "train_config", "resume_contract") if k in parent}
 
 
 def _seed_all(seed, device):
@@ -124,18 +126,36 @@ def train_stage(cfg, arm, policy, output, *, parent=None, parent_sha256=None):
     _seed_all(seed, device)
     generator = torch.Generator(device=device).manual_seed(seed + 100003)
     tuning_generator = torch.Generator(device=device).manual_seed(seed + 200003)
+    output = Path(output)
+    if Path(cfg.train.run_dir) != output:
+        raise ValueError("component identity must be written beside the endpoint")
+    if cfg.data.tokenizer == "hf" and cfg.data.identity_mode == "off":
+        raise ValueError("HF export requires a training data identity")
+    output.mkdir(parents=True, exist_ok=False)
+    identity = _prepare_data_identity(cfg, rank=0, world_size=1, is_ddp=False)
+    # Reuse native trajectory binding for tokenizer verification. This endpoint omits optimizer state.
+    trajectory = _resume_trajectory_contract(
+        cfg,
+        device=device,
+        model_config=asdict(architecture),
+        architecture_fingerprint=model.architecture_fingerprint(),
+        data_identity_summary=identity,
+        total_batch_size=batch_tokens,
+        grad_accum_steps=accumulation,
+        total_steps=steps,
+        warmup_steps=warmup,
+        lr_schedule=_lr_schedule_telemetry(cfg, steps, warmup),
+    )
     frozen = _frozen_prefix(cfg, tokenizer, policy["calibration_batch_count"]) if arm == "F4" else []
     if frozen:
         foundation.initialize_policy(tuning_policy)
     loader = iter(build_train_loader(cfg, tokenizer, rank=0, world_size=1, device=device))
     objective = foundation.backward_microbatch if arm.startswith("F") else block.backward_microbatch
-    output = Path(output)
-    output.mkdir(parents=True, exist_ok=False)
     write_json_atomic(
         str(output / "resolved_config.json"),
         {"config": asdict(cfg), "objective": arm, "policy": policy, "parent_sha256": parent_sha256},
     )
-    write_json_atomic(str(output / "data_identity.v1.json"), build_data_identity(cfg))
+
     valid_tokens = 0
     totals = Counter()
     for update in range(steps):
@@ -196,6 +216,7 @@ def train_stage(cfg, arm, policy, output, *, parent=None, parent_sha256=None):
         "config": asdict(architecture),
         "train_config": asdict(cfg),
         "model_state_dict": model.state_dict(),
+        "resume_contract": {"world_size": 1, "trajectory": trajectory},
         "step": steps,
         "train_tokens": batch_tokens * steps,
         "train_valid_tokens": valid_tokens,

@@ -1,5 +1,6 @@
 """Build the manuscript inputs from the public numerical snapshots."""
 
+import gzip
 import hashlib
 import json
 import math
@@ -8,7 +9,7 @@ from statistics import mean
 
 import numpy as np
 
-from . import block, components, development, historical, main_exhibits, scaling
+from . import block, components, confirmation, development, historical, main_exhibits, pilot, scaling
 from .claims import diagnostic_values, transfer
 from .intervals import block_intervals, component_intervals
 from .tasks import task_scores
@@ -26,7 +27,7 @@ def sha256(content):
 
 def _block_data():
     data = load("block")
-    development_panels, data["holdout"] = block_intervals(load("block-losses"))
+    development_panels, data["block_allocation"], data["holdout"] = block_intervals(load("block-losses"))
     data["d4_paired_intervals"] = development_panels["d4"]
     data["d8"]["paired"] = []
     data["large"]["paired"] = []
@@ -70,6 +71,11 @@ def reproduce():
                 raise ValueError("Full-sequence endpoint disagrees with the evaluation plans")
             point["bpb"] = value
     component = load("components")
+    raw = json.loads(gzip.decompress((ROOT / "data" / "confirmation.json.gz").read_bytes()))
+    component["confirmation"] = confirmation.analyze(raw)
+    component["common_panel"] = confirmation.common_panel(raw)
+    component["pilot"] = pilot.analyze(load("pilot"))
+    # Earlier 32-document comparisons remain available only as historical supplements.
     contrasts = component_intervals(load("component-losses"))
     component["example_ppl"] = {
         name: math.exp(score["nll_sum"] / score["scored_tokens"])
@@ -88,6 +94,7 @@ def reproduce():
     outputs.update(scaling.render(ladder))
     outputs.update(components.render(component))
     outputs.update(block.render(blocks))
+    outputs.update(pilot.render(component["pilot"]))
     outputs.update(main_exhibits.render(blocks, component, ladder, d4, outputs))
     for path in sorted((ROOT / "templates").rglob("*.tex")):
         outputs[path.relative_to(ROOT / "templates").as_posix()] = path.read_text(encoding="utf-8")
@@ -104,7 +111,11 @@ def reproduce():
             {**row, "delta_bpb": row["candidate_bpb"] - row["control_bpb"]} for row in d4["paired_development"]
         ],
         "decoder_example_ppl": component["example_ppl"],
-        "component_contrasts": contrasts,
+        "historical_component_contrasts": contrasts,
+        "common_panel": component["common_panel"],
+        "confirmation": component["confirmation"],
+        "pilot": component["pilot"],
+        "block_allocation": blocks["block_allocation"],
         "block_development": development_panels,
         "block_holdout": blocks["holdout"],
         "block_tasks": blocks["tasks"],

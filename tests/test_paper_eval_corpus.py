@@ -6,7 +6,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 import torch
-from nanodllm.evaluation.block import common_prediction, conditional_native_nelbo
+from nanodllm.evaluation.block import block_scores, common_prediction, conditional_native_nelbo, next_token_logits
 from nanodllm.evaluation.bos import corruption_plan
 from nanodllm.evaluation.checkpoint import load_checkpoint, tokenizer_identity
 from nanodllm.evaluation.cli import main
@@ -22,6 +22,7 @@ from nanodllm.evaluation.panels import (
 from nanodllm.runtime.config import ModelConfig
 from nanodllm.runtime.data import ByteTokenizer
 from nanodllm.runtime.model import DiffusionConfig, DiffusionTransformer
+from nanodllm.runtime.training_bd3lm import bd3lm_attention_mask, duplicated_position_ids
 from nanodllm.weights import export_weights, file_sha256
 
 
@@ -163,6 +164,13 @@ def test_block_mask_canvas_and_eos_accounting(tmp_path):
     estimate = conditional_native_nelbo(model, row, policy=policy, seed=2026110201, draws=16, batch_size=4)
     assert estimate["bytes"] == 31 and estimate["nats"] > estimate["content_nats"]
     assert estimate["nats"] == pytest.approx(205.5041389465332)
+    row["length_stratum"] = "short"
+    records = block_scores(load_checkpoint(path), [row])
+    metrics = records[0]["metrics"]
+    assert metrics["native/2026110201"][0] == pytest.approx(estimate["content_nats"])
+    assert metrics["native/mean_eval_seeds"][0] == pytest.approx(
+        (estimate["content_nats"] + metrics["native/2026110202"][0]) / 2
+    )
 
 
 def test_custom_native_block_panel(tmp_path, monkeypatch):
@@ -230,6 +238,9 @@ def test_reject_unpaired_report():
     )
     with pytest.raises(ValueError, match="panel_sha256"):
         paired_comparison(report, {**report, "panel_sha256": "other"})
+    old = {**report, "kind": "dev32"}
+    with pytest.raises(ValueError, match="prediction protocols"):
+        paired_comparison({**old, "prediction_protocol": "active-block-v2"}, old)
 
 
 def test_reference_address_replay_in_original_order(tmp_path):
@@ -258,7 +269,7 @@ def test_reference_address_replay_in_original_order(tmp_path):
 @pytest.mark.parametrize(
     "clean_mode,expected",
     [
-        ("causal", (178.53825092315674, 178.54800939559937, 206.14352416992188)),
+        ("causal", (178.5363073348999, 178.54716682434082, 206.14352416992188)),
         ("block_causal", (178.57272481918335, 178.58008527755737, 206.16643524169922)),
     ],
 )
@@ -280,10 +291,30 @@ def test_nonuniform_native_checkpoint_parity(clean_mode, expected):
         gold_ids=[66, 5, 23, 81] * 8,
         gold_token_bytes=[1] * 32,
     )
-    actual = [
-        common_prediction(model, row, policy={**policy, "common_canvas": canvas})["aggregate"]["content_nll_nats"]
-        for canvas in ("legacy", "block_end")
-    ]
+    actual = []
+    # Independent oracle: the noised half sees only the clean *completed* blocks.
+    clean = torch.tensor([row["prefix_ids"] + row["gold_ids"]])
+    for canvas in ("legacy", "block_end"):
+        readout = {**policy, "common_canvas": canvas}
+        reference = []
+        with torch.inference_mode():
+            for pos in range(192, 224):
+                end = pos + 1 if canvas == "legacy" else 224
+                noisy = clean[:, :end].clone()
+                noisy[:, pos:] = cfg.mask_token_id
+                attention = bd3lm_attention_mask(
+                    torch.ones_like(noisy, dtype=torch.bool), 32, clean_stream_mode=clean_mode
+                )
+                z = model(
+                    torch.cat((noisy, clean[:, :end]), 1),
+                    attention_mask=attention,
+                    position_ids=duplicated_position_ids(end),
+                )[:, pos]
+                torch.testing.assert_close(next_token_logits(model, clean[:, :pos], readout), z, atol=1e-6, rtol=1e-5)
+                reference.append(-z.log_softmax(-1)[0, clean[0, pos]].item())
+        score = common_prediction(model, row, policy=readout)["aggregate"]["content_nll_nats"]
+        assert score == pytest.approx(sum(reference), abs=8e-5, rel=0)
+        actual.append(score)
     actual.append(conditional_native_nelbo(model, row, policy=policy, seed=2026110201, draws=16, batch_size=4)["nats"])
     assert actual == pytest.approx(expected, abs=8e-5, rel=0)
 

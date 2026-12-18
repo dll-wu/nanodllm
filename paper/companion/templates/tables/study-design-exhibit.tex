@@ -1,13 +1,15 @@
 \begin{table*}[t]
 \input{tables/study-design-rows}
 \centering\small
-\begin{tabular}{@{}p{.20\textwidth}p{.35\textwidth}p{.38\textwidth}@{}}
+\setlength{\tabcolsep}{4pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1\linewidth}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}L{.17}L{.27}L{.235}L{.255}@{}}
 \toprule
-Comparison & Training design & What the comparison measures \\
+Study & Training design & Evaluation data & Scoring \\
 \midrule
 \exhibitrows
 \bottomrule
-\end{tabular}
-\caption{Experimental series and primary readouts. TPP is the number of allocated source tokens per counted parameter, including any AR pretraining. Within each series, candidates and controls share an evaluator.}
+\end{tabular*}
+\caption{\textbf{Training budgets and evaluation settings by study.} Splits give AR and diffusion budgets in tokens per counted parameter (TPP). For block prediction we score 32 successive tokens after a 192-token reference prefix. Block reconstruction uses the same prefix.}
 \label{tab:study-design}
 \end{table*}

@@ -276,13 +276,16 @@ def prepare_example(
         starts = (start,)
         rows = (complete,)
         gold = None
+    # Every multiple-choice option must condition on the same retained prompt.
+    # Schema alternatives have different left contexts by construction.
+    longest = max(map(len, rows)) if isinstance(item, MultipleChoiceItem) else None
     sequences = []
     for row, start in zip(rows, starts, strict=True):
         if start >= len(row):
             raise PromptSpanError("empty_target", "target span must be nonempty and retain a causal predecessor")
         if start < 1:
             raise PromptSpanError("missing_predecessor", "target span must be nonempty and retain a causal predecessor")
-        crop = max(0, len(row) - max_tokens)
+        crop = max(0, (longest if longest is not None else len(row)) - max_tokens)
         crop = (crop + crop_multiple - 1) // crop_multiple * crop_multiple
         if start - crop < 1:
             raise PromptSpanError("context_capacity", "target span must be nonempty and retain a causal predecessor")

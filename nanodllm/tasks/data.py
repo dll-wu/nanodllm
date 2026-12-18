@@ -107,6 +107,11 @@ def read_payload(root, spec):
 
 def read_roster(path):
     roster = json.loads(Path(path).read_text(encoding="utf-8"))
+    # The frozen roster documents the original per-option crops. Only the shared
+    # crop for ten-shot HellaSwag changes the input digest on these same rows.
+    if is_study_roster(path):
+        task = next(t for t in roster["tasks"] if t["label"] == "hellaswag")
+        task["prepared_inputs_sha256"] = "ae32d97883fd9490960de347a4f45590324132f6db8aaa9cf8917c408b789d4a"
     if roster.get("schema") != "nanodllm.paper_tasks.roster.v1":
         raise ValueError("unsupported task roster")
     labels = set()

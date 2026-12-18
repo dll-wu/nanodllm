@@ -7,45 +7,15 @@ from nanodllm.evaluation.checkpoint import load_checkpoint, load_tokenizer
 from nanodllm.runtime.data_identity_io import load_data_identity, write_data_identity
 from nanodllm.weights import export_weights, file_sha256, load_weights
 from scripts.prepare_tiny_corpus import write_parquet
-from tokenizers import Tokenizer, models, pre_tokenizers
-from transformers import PreTrainedTokenizerFast
 
 
-def _write_tokenizer(path, ordinary):
-    ordinary = [*ordinary, *(f"word{i}" for i in range(24))]
-    special = ["[UNK]", "[BOS]", "[EOS]", "[MASK]", "[PAD]"]
-    vocab = {token: i for i, token in enumerate([*special, *ordinary])}
-    backend = Tokenizer(models.WordLevel(vocab, unk_token="[UNK]"))
-    backend.pre_tokenizer = pre_tokenizers.WhitespaceSplit()
-    tokenizer = PreTrainedTokenizerFast(
-        tokenizer_object=backend,
-        unk_token=special[0],
-        bos_token=special[1],
-        eos_token=special[2],
-        mask_token=special[3],
-        pad_token=special[4],
-    )
-    tokenizer.save_pretrained(path)
-    (path / "token_bytes.json").write_text(
-        json.dumps(
-            {
-                "format": "nanodllm.token_bytes.v1",
-                "dtype": "int32",
-                "vocab_size": len(vocab),
-                "values": [0] * len(special) + [len(s) for s in ordinary],
-                "special_token_ids": tokenizer.all_special_ids,
-            }
-        )
-    )
-
-
-def test_checkpoint_authenticates_tokenizer_sidecar_for_export_and_scoring(tmp_path):
+def test_checkpoint_authenticates_tokenizer_sidecar_for_export_and_scoring(tmp_path, write_tokenizer):
     shard = tmp_path / "corpus.parquet"
     write_parquet(shard, ["one two " * 64] * 32, 4)
     base = Path(__file__).resolve().parents[1] / "recipes/tiny-block.json"
     for name, ordinary in [("a", ["one", "two"]), ("b", ["two", "one"])]:
         tok, run = tmp_path / f"tok-{name}", tmp_path / f"run-{name}"
-        _write_tokenizer(tok, ordinary)
+        write_tokenizer(tok, ordinary)
         config = json.loads(base.read_text())
         config["train"].update(num_steps=1, save_every=1, run_dir=str(run))
         config["data"].update(tokenizer="hf", tokenizer_path=str(tok), train_data=[str(shard)])

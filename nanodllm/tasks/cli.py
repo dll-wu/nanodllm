@@ -50,6 +50,7 @@ def score(args, specs=None):
         "full_paper_panel": paper and len(tasks) == 21 and sum(len(t["rows"]) for t in tasks.values()) == 8845,
         "settings": {
             "task_order": list(tasks),
+            "multiple_choice_crop": "shared-longest-option-v1",
             "context": context,
             "block_size": block,
             "device": args.device,

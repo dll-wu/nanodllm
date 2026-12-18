@@ -26,9 +26,12 @@ class Stage:
 
 
 def resolve(preset, arm, seed, output):
-    if seed not in (48, 49):
-        raise ValueError("the paired training seeds are 48 and 49")
     preset = Path(preset)
+    confirmation = seed in range(101, 117)
+    if confirmation and preset.stem not in {"ar10", "bd3", "blocks", "llada2"}:
+        raise ValueError("confirmation seeds apply only to ar10, bd3, blocks and llada2")
+    if not confirmation and (seed not in (48, 49) or preset.stem == "blocks"):
+        raise ValueError("use seeds 48 and 49 for pilots or 101 through 116 for the block confirmation")
     if not preset.exists() and preset.parent == Path("recipes/components"):
         preset = Path(__file__).with_name(preset.name)
     spec = json.loads(preset.read_text())
@@ -44,6 +47,15 @@ def resolve(preset, arm, seed, output):
         if stage["overrides"].keys() - base.keys():
             raise ValueError("unknown preset section")
         merged["runtime"].update(seed=seed, model_seed=seed, training_seed=seed)
+        if confirmation:
+            # The arms share data order within a phase, with fresh shuffles for each lineage.
+            offset = 0 if preset.stem in {"bd3", "ar10"} else 2 if name == "tail" else 1
+            merged["data"]["shuffle_seed"] = 319180585 + 4 * seed + offset
+            if preset.stem == "ar10":
+                merged["train"]["eval_every"] = -1
+                merged["eval"]["enabled"] = False
+            if merged["train"].get("bd3lm_partition_mode", "fixed") != "fixed":
+                merged["train"]["bd3lm_partition_seed"] = 20261102 + seed
         merged["train"]["run_dir"] = str(Path(output) / name)
         merged["recipe"] = {"name": f"component/{preset.stem}/{arm}/{name}", "status": "historical"}
         cfg = config_from_dict(merged)
@@ -80,12 +92,14 @@ def train(args):
             expected_tokens=ar.train.target_tokens,
             expected_steps=ar.train.num_steps,
         )
+        if args.seed in range(101, 117) and parent["train_config"]["data"]["shuffle_seed"] != ar.data.shuffle_seed:
+            raise ValueError("AR parent uses the wrong confirmation data shuffle")
         if parent["train_config"]["data"]["tokenizer"] != initial.data.tokenizer:
             raise ValueError("AR parent tokenizer kind differs")
         if initial.data.tokenizer == "hf":
             from nanodllm.evaluation.checkpoint import load_tokenizer, tokenizer_identity, training_tokenizer_sha256
 
-            if training_tokenizer_sha256(args.trusted_ar_parent) != tokenizer_identity(
+            if training_tokenizer_sha256(args.trusted_ar_parent, checkpoint=parent) != tokenizer_identity(
                 load_tokenizer(initial.data.tokenizer_path)
             ):
                 raise ValueError("AR parent tokenizer contents differ")
@@ -170,7 +184,7 @@ def main(argv=None):
         command = commands.add_parser(name)
         command.add_argument("preset", type=Path, help="study JSON in recipes/components")
         command.add_argument("arm")
-        command.add_argument("--seed", type=int, choices=(48, 49), required=True)
+        command.add_argument("--seed", type=int, required=True, help="48/49 for pilots, 101–116 for confirmation")
         command.add_argument("--output", type=Path, required=name == "train", default=Path("runs/components"))
         if name == "train":
             command.add_argument(

@@ -1,0 +1,58 @@
+\begin{figure}[p]
+\centering\begin{minipage}{10cm}
+\centering
+\input{figures/evaluation-marks}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+  token/.style={fill=black!6,rounded corners=1pt,minimum height=.38cm,inner xsep=2pt,font=\footnotesize},
+  target/.style={token,draw=black!85,fill=white,line width=.75pt,font=\bfseries\footnotesize}]
+\def\one{1.30}
+\def\many{4.62}
+% Both rules use the same probability axis. Each blue bar is a candidate,
+% including the full interval also used by the control.
+\begin{scope}[shift={(2.98,4.37)},x=2.72cm,y=1cm]
+  \fill[black!5,rounded corners=1pt] (-1.16,-.41) rectangle (1.06,.76);
+  \node[font=\footnotesize] at (.50,1.50) {Training mask probability};
+  \foreach \p/\tick in {0/0\%,.5/50\%,1/100\%}{
+    \draw[black!17] (\p,-.36)--(\p,1.10);
+    \node[font=\scriptsize,anchor=south,inner sep=1pt] at (\p,1.12) {\tick};}
+  \node[anchor=west,font=\bfseries\footnotesize] at (-1.15,.99) {Fixed};
+  \node[anchor=west,font=\bfseries\footnotesize] at (-1.15,.18) {Calibrated};
+  \draw[black!60,line width=.55pt] (-.475,.62)--(-.502,.62)--(-.502,-.25)--(-.475,-.25);
+  \node[anchor=east,font=\scriptsize] at (-.06,.99) {0--100\%};
+  \draw[black!75,line width=1.2pt,dashed] (0,.99)--(1,.99);
+  \foreach \p in {0,1}{\node[rectangle,fill=black!75,inner sep=0pt,minimum size=2.8pt] at (\p,.99) {};}
+  \foreach \lo/\hi/\y/\interval in {0/1/.62/0--100,.0/.5/.33/0--50,.3/.8/.04/30--80,.5/1/-.25/50--100}{
+    \node[anchor=east,font=\scriptsize] at (-.06,\y) {\interval\%};
+    \draw[blue!75!black,line width=1.2pt] (\lo,\y)--(\hi,\y);
+    \foreach \p in {\lo,\hi}{\fill[blue!75!black] (\p,\y) circle[radius=1.15pt];}}
+\end{scope}
+% Each input heads one column. The guide passes through both measurements.
+\foreach \x/\heading in {\one/One mask,\many/Masks to block end}{
+  \node[font=\bfseries\footnotesize] at (\x,3.63) {\heading};
+  \draw[black!32] ({\x-1.19},2.79)--({\x+1.19},2.79);
+  \draw[black!24] (\x,2.79)--(\x,-.60);}
+\node[token,anchor=east] at ({\one+.15},3.13) {prefix};
+\node[target,anchor=west] at ({\one+.19},3.13) {M};
+\matrix[column sep=2.5pt,inner sep=0pt,ampersand replacement=\&] at (\many,3.13) {
+  \node[token] {prefix}; \& \node[target] {M}; \& \node[token] {M}; \&
+  \node[font=\footnotesize] {$\cdots$}; \& \node[token] {M}; \\
+};
+% Both panels use the same vertical distance per BPB; origins differ by size.
+\def\noiseline#1#2#3#4#5#6{
+  \coordinate (first) at (\one,{\base+2.65*(#5-\origin)});
+  \coordinate (last) at (\many,{\base+2.65*(#6-\origin)});
+  \draw[#1,thick,#2] (first)--(last);
+  \foreach \point in {first,last}{\node[shape=#3,fill=#1,inner sep=0pt,minimum size=4pt] at (\point) {};}
+  \node[left=3pt,text=#1,inner sep=1pt,yshift=#4] at (first) {#5};
+  \node[right=3pt,text=#1,inner sep=1pt,yshift={-1*(#4)}] at (last) {#6};}
+\def\fixednoise#1#2{\noiseline{black!75}{dashed}{rectangle}{-1.8pt}{#1}{#2}}
+\def\calibratednoise#1#2{\noiseline{blue!75!black}{solid}{circle}{1.8pt}{#1}{#2}}
+\node[font=\bfseries\footnotesize] at (2.96,2.48) {20M parameters};
+\def\base{1.36}\def\origin{1.30}\drawnoiseSmall
+\draw[black!20] (.36,1.10)--(5.58,1.10);
+\node[font=\bfseries\footnotesize] at (2.96,.84) {135M parameters};
+\def\base{-.57}\def\origin{.97}\drawnoiseLarge
+\end{tikzpicture}
+\caption{\textbf{Masking ranges in the pilot.} Dashed lines show fixed training and solid lines show calibration. Each point averages two seeds on the same 256 documents. We score the outlined mask, then append the reference token.}
+\label{fig:mask-pilot}
+\end{minipage}\end{figure}

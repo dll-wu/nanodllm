@@ -11,6 +11,6 @@ Size & Cap $K$ & Block & \multicolumn{2}{c}{Ref. PPL} & \multicolumn{2}{c}{Ref. 
 \exhibitrows
 \bottomrule
 \end{tabular}
-\caption{Generation at each tested block length. Each metric pairs scratch (S) with AR-initialized diffusion (C) on the same 32 prompts and two sampling seeds. The EOS columns count natural stops before 256 content tokens.}
+\caption{Generation at each tested block length. Each metric compares scratch diffusion (S) with 10 TPP of AR followed by 30 TPP of diffusion (C) on the same 32 prompts and two sampling seeds. The EOS columns count continuations that emitted EOS within 256 draws.}
 \label{tab:decoding-controls}
 \end{table*}

@@ -1,15 +1,27 @@
 \begin{table*}[t]
 \input{tables/component-budget-rows}
 \centering\small
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{1.12}
-\begin{tabular}{@{}lllrrl@{}}
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.05}
+\newcommand{\componentmark}[1]{%
+  \begin{tikzpicture}[x=29cm,y=1cm,baseline=-0.55ex]
+  \path[use as bounding box] (-.073,-.13) rectangle (.043,.13);
+  \draw[black!48] (0,-.16)--(0,.16);
+  \fill[blue!65!black] (#1,0) circle[radius=1.9pt];
+  \end{tikzpicture}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllrcrr@{}}
 \toprule
-Component & Matched control & Budget & $\Delta$ BPB & 95\% interval & Interpretation \\
+ & & & & \multicolumn{2}{c}{Change in next-token loss (BPB)} & \\
+\cmidrule(lr){5-6}
+Component & Control & Matched on & Wins & \begin{tikzpicture}[x=29cm,baseline=-0.55ex]
+  \path[use as bounding box] (-.073,-.13) rectangle (.043,.13);
+  \foreach \x/\s in {-.05/{-0.05},0/0,.03/{+0.03}}
+    \node[font=\scriptsize,inner sep=0pt] at (\x,0) {$\s$};
+\end{tikzpicture} & Estimate & $p$ \\
 \midrule
 \exhibitrows
 \bottomrule
-\end{tabular}
-\caption{\textbf{Which published components improve next-token prediction at 20M parameters?} Negative differences favor the component. All pairs score the same 32 documents with masks to the block boundary. Intervals resample documents jointly across the two fitted seeds. TPP includes the AR parent when used. The two fixed-block controls differ in both trainer and attention within each clean 32-token block. The equal-token rows reuse the same Fast-v2 checkpoints. The final Fast-v2 row retains the block-causal control and matches estimated conversion FLOPs within 1\%.}
+\end{tabular*}
+\caption{\textbf{Training changes at 20M with best-fit packing.} We measure next-token loss in bits per byte (BPB) on the same 1,024 documents with masks to the block boundary. Negative differences favor the candidate. Wins count pairs in which the candidate had lower loss. Bold marks improvements with unadjusted one-sided $p<0.05$.}
 \label{tab:component-budget}
 \end{table*}

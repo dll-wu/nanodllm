@@ -32,11 +32,15 @@ This example uses the training fixture for convenience. For an experiment, build
 
 The first matched comparison asks how to spend a fixed training budget. Train a four-layer block model from scratch for 40 tokens per counted parameter, or spend the first 10 on an AR parent and the remaining 30 on block diffusion. Both routes use the same trainer and evaluator. The recipe gives the settings, parent handoff and commands for both arms. [Training recipes](recipes/README.md) · [Published method replications](recipes/components/README.md)
 
+## Check the paper results on CPU
+
+With NumPy installed, run `python -m paper.companion --check` from the checkout. It recomputes the results behind the December draft from the included measurements. The [results guide](paper/results.md) covers the 11 training comparisons, how the evaluation mask changes their interpretation, and the three AR/diffusion budget splits at 20M to 477M parameters.
+
 | If you want to… | Start here |
 | --- | --- |
 | Change the mask, model, or decoder | [Core implementation map](docs/architecture/architecture.md) |
 | Train on your own corpus | [Getting started](docs/getting-started.md) |
 | Evaluate tasks, stopping, repetition, or decoding speed | [Tasks and generation](docs/generation-and-tasks.md) |
-| Rebuild the published figures and tables, or repeat an exact training run | [Paper companion](paper/README.md) |
+| Rebuild figures and tables or train a reference profile | [Paper companion](paper/README.md) |
 
 [MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Citation](CITATION.cff)

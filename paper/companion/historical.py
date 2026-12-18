@@ -190,7 +190,7 @@ def render(data):
             + (
                 "AR uses exact causal content BPB and 30\\% cooldown. "
                 if family == "ar"
-                else "MDLM uses corpus NELBO and 10\\% cooldown under the historical objective, not the newer inverse-time Muon recipe. "
+                else "We report corpus NELBO for MDLM. Its learning rate decayed over the final 10\\% of training. "
             )
             + "Each horizon has its own full schedule; 5\\% warmup. TPP uses 11,534,336 budget parameters (19,922,944 total). "
             "Training tokens are TPP times that count. Larger EB reduces updates at a fixed token budget. Upper-grid LR/batch winners are not established optima. "
