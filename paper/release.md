@@ -1,12 +1,12 @@
 # December paper companion
 
-This source revision updates the November public snapshot (`69f4f58`). It retains the trainer port from research revision `0a046040e47542040c332d3d1881ca522b83577e` and incorporates the scoring corrections through `9fbcb4281db0d193b2e28838ec9bd305119abc27`. The package and citation metadata identify this candidate as `1.0.0rc2`. There is no new release tag.
+The [December 22 preprint](https://github.com/dll-wu/nanodllm/releases/tag/paper-2026-12-22) updates the December 18 numerical companion (`5afe6a0`). It retains the trainer port from research revision `0a046040e47542040c332d3d1881ca522b83577e` and incorporates the scoring corrections through `9fbcb4281db0d193b2e28838ec9bd305119abc27`. The package and citation metadata identify this candidate as `1.0.0rc2`. The tag `paper-2026-12-22` identifies the manuscript and its supporting results. The software version is unchanged.
 
 ## Changes affecting comparisons
 
 - Block prediction now keeps revealed tokens inside the bidirectional active block until it closes. The comparison command checks the `active-block-v2` protocol. Recompute both sides of an older comparison before using it with new scores.
 - Reconstruction reports the loss on content tokens using the content byte denominator. The task adapter uses the same cropped context for all options. Specialized component checkpoints record data and tokenizer identities for export.
-- The December numerical companion includes the shared 1,024-document screen, the mask-layout confirmations and the block 20/20 follow-up. Figure 3 retains the numerical scores and omits example text. The earlier development tables appear separately. [Result coverage](results.md)
+- The December numerical companion includes the shared 1,024-document screen, the mask-layout confirmations and the block 20/20 follow-up. The December 22 update adds 12 causal AR references and the length-matched stopping diagnostic. Figure 4 retains the numerical scores and omits example text. The earlier development tables appear separately. [Result coverage](results.md)
 
 ## Package contents
 
@@ -28,7 +28,7 @@ Run the lint, test and distribution checks from [packaging](../docs/architecture
 
 The GPU runs underlying the paper are historical measurements. Accelerator throughput, BF16 compilation, peak memory, NCCL and the large checkpoint replays require separate target-hardware qualification of this export. The checkpoint and data guides specify the material needed for those checks.
 
-The companion verifies 83 TeX files covering nine figures, 21 tables and additional exhibits. The CPU quickstart checks a fresh two-update training run, generation, panel construction and scoring. The tokenizer and accelerator checks described above apply to the original training export.
+The companion verifies 85 TeX files covering ten figures, 22 tables and additional exhibits. The CPU quickstart checks a fresh two-update training run, generation, panel construction and scoring. The tokenizer and accelerator checks described above apply to the original training export.
 
 ## Maintaining the public export
 

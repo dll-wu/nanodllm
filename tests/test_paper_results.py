@@ -21,9 +21,9 @@ def test_exact_exhibit_inventory(rebuilt):
     outputs, _ = rebuilt
     manifest = json.loads((ROOT / "manifest.json").read_bytes())
     paper = manifest["paper_exhibits"]
-    assert sorted(v["number"] for k, v in paper.items() if k.startswith("tables/")) == list(range(1, 22))
-    assert sorted(v["number"] for k, v in paper.items() if k.startswith("figures/")) == list(range(1, 10))
-    assert len(outputs) == 83
+    assert sorted(v["number"] for k, v in paper.items() if k.startswith("tables/")) == list(range(1, 23))
+    assert sorted(v["number"] for k, v in paper.items() if k.startswith("figures/")) == list(range(1, 11))
+    assert len(outputs) == 85
     input_names = {name.split(".")[0] for name in manifest["inputs"]}
     for name, entry in paper.items():
         assert name in outputs
@@ -118,7 +118,7 @@ def test_standalone_cli_and_input_drift(tmp_path):
     cmd = [sys.executable, "-B", "-m", "paper.companion"]
     output_dir = tmp_path / "out"
     subprocess.run([*cmd, "--output", str(output_dir)], cwd=tmp_path, env=env, check=True)
-    assert len(list(output_dir.rglob("*.tex"))) == 83
+    assert len(list(output_dir.rglob("*.tex"))) == 85
     files = {p: p.read_bytes() for p in output_dir.rglob("*") if p.is_file()}
     subprocess.run([*cmd, "--output", str(output_dir)], cwd=tmp_path, env=env, check=True)
     assert all(p.read_bytes() == expected for p, expected in files.items())
@@ -172,4 +172,39 @@ def test_allocation_pairs(rebuilt):
     comparisons = stats["block_allocation"]
     assert [v["depth"] for v in comparisons] == [4, 8, 8, 8, 8, 12, 20]
     assert comparisons[-1]["metrics"]["common/block_end"]["delta_bpb"] == pytest.approx(0.00628176, abs=1e-8)
-    assert r"477M & 0.877 & \textbf{0.863} & 0.869" in outputs["tables/allocation-rows.tex"]
+    assert (
+        r"477M & 0.853 & 0.841 & 1.113 & 1.175 & \textbf{1.090} & 0.877 & \textbf{0.863} & 0.869"
+        in outputs["tables/allocation-rows.tex"]
+    )
+
+
+def test_causal_references(rebuilt):
+    _, stats = rebuilt
+    parents = stats["ar_parents"]
+    assert len(parents) == 12
+    assert parents["d20-s50-ar10"] == pytest.approx(0.8534928053769366)
+    for row in stats["block_allocation"]:
+        if row["depth"] == 8 and row["conversion_lr"] != 0.00175:
+            continue
+        for budget, field in [(10, "reference_bpb"), (20, "candidate_bpb")]:
+            parent = parents[f"d{row['depth']}-s{row['seed']}-ar{budget}"]
+            for layout in ("common/legacy", "common/block_end"):
+                assert row["metrics"][layout][field] > parent
+
+
+def test_length_matched_eos(rebuilt):
+    outputs, stats = rebuilt
+    rates = stats["stopping"]
+    for size in ("20M", "135M"):
+        for arm in ("fixed", "calibrated"):
+            row = rates[size][arm]
+            assert row["block_end"]["final"] == row["one_mask"]["final"]
+    large = rates["135M"]["calibrated"]
+    assert large["block_end"]["interior"]["auroc"] == pytest.approx(0.96860824)
+    assert large["block_end"]["interior"]["expected_tpr_top_p"] == pytest.approx(0.034172076)
+    assert large["one_mask"]["interior"]["expected_fpr_top_p"] == pytest.approx(0.5606, abs=0.00005)
+    assert rates["20M"]["fixed"]["block_end"]["interior"]["auroc"] == pytest.approx(0.924, abs=0.0005)
+    assert "56.55 & 1.18" in outputs["tables/eos-boundaries.tex"]
+    plot = outputs["figures/eos-position.tex"]
+    assert "@" not in plot
+    assert plot.count("(32,56.55002)") == 2

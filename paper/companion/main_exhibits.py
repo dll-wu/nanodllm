@@ -28,6 +28,7 @@ def allocation_rows(block):
     """Compare the block recipes on the same training seeds within each size."""
     metrics = ("common/block_end", "native/mean_eval_seeds")
     assert list(metrics) == block["holdout"]["primary_metrics"]
+    metrics = ("common/legacy", *metrics)
     sizes = [(4, "20M", (48,)), (8, "59M", (50, 51, 52)), (12, "135M", (50,)), (20, "477M", (50,))]
 
     def scores(depth, seed, key):
@@ -43,6 +44,8 @@ def allocation_rows(block):
     rows = []
     for depth, size, seeds in sizes:
         cells = [size]
+        for tpp in (10, 20):
+            cells.append(bpb(mean(block["ar_parents"][f"d{depth}-s{seed}-ar{tpp}"] for seed in seeds)))
         for key in metrics:
             pairs = [scores(depth, seed, key) for seed in seeds]
             means = [mean(values) for values in zip(*pairs, strict=True)]

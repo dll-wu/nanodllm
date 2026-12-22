@@ -41,7 +41,7 @@ def main():
             path = args.output / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content.encode("utf-8"))
-    print(f"Verified {len(outputs)} TeX files for 9 paper figures, 21 paper tables and supplementary exhibits.")
+    print(f"Verified {len(outputs)} TeX files for 10 paper figures, 22 paper tables and supplementary exhibits.")
 
 
 if __name__ == "__main__":

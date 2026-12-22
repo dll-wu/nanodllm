@@ -9,7 +9,7 @@ from statistics import mean
 
 import numpy as np
 
-from . import block, components, confirmation, development, historical, main_exhibits, pilot, scaling
+from . import block, components, confirmation, development, followups, historical, main_exhibits, pilot, scaling
 from .claims import diagnostic_values, transfer
 from .intervals import block_intervals, component_intervals
 from .tasks import task_scores
@@ -89,6 +89,9 @@ def reproduce():
         "prediction_contrasts": [{"panel": "fresh", "a": "fastv2", "b": "fixed", **contrasts["matched_compute"]}],
     }
     blocks, development_panels = _block_data()
+    checks = load("followups")
+    blocks["ar_parents"] = followups.parent_scores(checks["parents"])
+    stopping = followups.stopping_rates(checks["stopping"])
     outputs = historical.render(history)
     outputs.update(development.render(d4))
     outputs.update(scaling.render(ladder))
@@ -98,6 +101,7 @@ def reproduce():
     outputs.update(main_exhibits.render(blocks, component, ladder, d4, outputs))
     for path in sorted((ROOT / "templates").rglob("*.tex")):
         outputs[path.relative_to(ROOT / "templates").as_posix()] = path.read_text(encoding="utf-8")
+    outputs.update(followups.render(stopping, outputs))
     for name, rows in load("scope").items():
         body = [" & ".join(row) + r" \\" for row in rows]
         if name == "replication-coverage":
@@ -105,6 +109,8 @@ def reproduce():
         outputs[f"tables/{name}-rows.tex"] = "\\def\\exhibitrows{%\n" + "\n".join(body) + "%\n}\n"
     diagnostics = load("diagnostics")
     statistics = {
+        "ar_parents": blocks["ar_parents"],
+        "stopping": stopping,
         "diagnostics": diagnostic_values(diagnostics),
         "transfer": transfer(ladder, blocks, development_panels),
         "development_pairs": [

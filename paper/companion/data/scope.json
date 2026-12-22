@@ -21,12 +21,12 @@
     [
       "Mask layout",
       "Four changes at 20M (16 seed pairs) and calibration at 135M (four pairs). Pilot with two pairs per size.",
-      "1,024 documents and 128 separate prompts. Pilot with 256 documents and 32 prompts.",
+      "1,024 documents, 128 prompts and 2,048 prefixes for the ending diagnostic. Pilot with 256 documents and 32 prompts.",
       "Next-token loss and stopping behavior with one mask or masks to the block end"
     ],
     [
       "Block transfer",
-      "Four sizes, 20M to 477M. Muon, 0/40, 10/30 and 20/20.",
+      "Four sizes, 20M to 477M. Muon, 0/40, 10/30, 20/20 and both AR parents.",
       "32 development and 256 held-out documents",
       "Next-token loss over 32 tokens. Reconstruction over up to 128 tokens with two sets of 16 draws."
     ],

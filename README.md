@@ -2,6 +2,8 @@
 
 NanoDLLM is a PyTorch codebase for experimenting with small diffusion language models. Train a masked diffusion model on whole sequences or successive blocks, start it from scratch or from an autoregressive (AR) checkpoint, and compare the resulting models on the same inputs. The block decoder reuses completed blocks' attention keys and values as the continuation grows.
 
+[Read the preprint (PDF)](https://github.com/dll-wu/nanodllm/releases/download/paper-2026-12-22/NanoDLLM.pdf) · [December 22 release](https://github.com/dll-wu/nanodllm/releases/tag/paper-2026-12-22) · [Reproduce the results](paper/results.md)
+
 ## Train and sample without a GPU
 
 From a source checkout with Python 3.11 or newer and a suitable PyTorch installation:
@@ -34,7 +36,7 @@ The first matched comparison asks how to spend a fixed training budget. Train a 
 
 ## Check the paper results on CPU
 
-With NumPy installed, run `python -m paper.companion --check` from the checkout. It recomputes the results behind the December draft from the included measurements. The [results guide](paper/results.md) covers the 11 training comparisons, how the evaluation mask changes their interpretation, and the three AR/diffusion budget splits at 20M to 477M parameters.
+With NumPy installed, run `python -m paper.companion --check` from the checkout. It recomputes the results in the December 22 preprint from the included measurements. The [results guide](paper/results.md) covers the 11 training comparisons, how the evaluation mask changes their interpretation, and the three AR/diffusion budget splits at 20M to 477M parameters.
 
 | If you want to… | Start here |
 | --- | --- |

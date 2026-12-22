@@ -1,0 +1,16 @@
+\begin{table*}[!t]
+\centering\small
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llclrrrrr@{}}
+\toprule
+ & & & & \multicolumn{2}{c}{Raw EOS (\%)} & & \multicolumn{2}{c@{}}{Stop rate (\%)} \\
+\cmidrule(lr){5-6}\cmidrule(l){8-9}
+Size & Range & Position & Layout & End & More & AUROC & End & More \\
+\midrule
+@rows@
+\bottomrule
+\end{tabular*}
+\caption{\textbf{Document endings and premature stops.} End denotes a complete document and More a prefix with text remaining. Raw EOS is the model probability before decoding filters. Stop rate is the probability of sampling EOS after filtering. AUROC measures how often raw EOS ranks an ending above a continuing prefix of the same length. We average over lengths and then seeds. The layouts coincide at position 32.}
+\label{tab:eos-boundaries}
+\end{table*}

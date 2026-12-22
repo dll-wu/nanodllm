@@ -1,0 +1,30 @@
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[x=.096cm,y=.018cm,font=\footnotesize,inner sep=0pt,
+  single/.style={black!75,line width=.8pt,densely dashed},
+  boundary/.style={blue!68!black,line width=.9pt}]
+\draw[single] (2,145)--(7,145);
+\node[anchor=west] at (8,145) {One mask};
+\draw[boundary] (34,145)--(39,145);
+\node[anchor=west] at (40,145) {Masks to block end};
+\node at (35,123) {Chance of stopping at a document end};
+\foreach \offset/\size in {0/20M,37/135M}{
+  \begin{scope}[shift={(\offset,0)}]
+  \foreach \y in {0,50,100} \draw[black!18] (1,\y)--(32,\y);
+  \foreach \x in {1,8,16,24,32}{
+    \draw[black!50] (\x,-1)--(\x,-4);
+    \node[anchor=north] at (\x,-8) {\x};}
+  \node[font=\bfseries\footnotesize,fill=white,inner xsep=3pt] at (16.5,51) {\size};
+  \end{scope}}
+\foreach \y in {0,50,100} \node[anchor=east] at (-1,\y) {\y\%};
+\draw[single] plot coordinates {@20M-one_mask@};
+\draw[boundary] plot[mark=*,mark indices={32},mark size=1.7pt,mark options={black}] coordinates {@20M-block_end@};
+\begin{scope}[shift={(37,0)}]
+\draw[single] plot coordinates {@135M-one_mask@};
+\draw[boundary] plot[mark=*,mark indices={32},mark size=1.7pt,mark options={black}] coordinates {@135M-block_end@};
+\end{scope}
+\node at (35,-37) {Next position in the block};
+\end{tikzpicture}
+\caption{\textbf{Stopping at genuine document endings.} For calibrated models we average the probability of sampling EOS at each position over 32 endings and 16 seeds at 20M or four at 135M. The dots mark position 32, where both layouts leave one mask. Table~\ref{tab:eos-boundaries} also reports premature stops.}
+\label{fig:eos-position}
+\end{figure}

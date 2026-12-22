@@ -1,18 +1,17 @@
-\begin{table}[!t]
-\centering\begin{minipage}{10cm}
+\begin{table*}[!t]
 \input{tables/allocation-rows}
 \centering\small
-\setlength{\tabcolsep}{2pt}
-\renewcommand{\arraystretch}{1.22}
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{\hspace{9pt}}rrr@{}}
+\setlength{\tabcolsep}{2.2pt}
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr@{\hspace{10pt}}rrr@{\hspace{10pt}}rrr@{\hspace{10pt}}rrr@{}}
 \toprule
- & \multicolumn{3}{c}{Next-token loss} & \multicolumn{3}{c@{}}{Reconstruction} \\
-\cmidrule(lr){2-4}\cmidrule(l){5-7}
-Size & 0/40 & 10/30 & 20/20 & 0/40 & 10/30 & 20/20 \\
+ & \multicolumn{2}{c}{AR parent} & \multicolumn{3}{c}{One mask} & \multicolumn{3}{c}{Masks to block end} & \multicolumn{3}{c@{}}{Reconstruction} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-9}\cmidrule(l){10-12}
+Size & 10 TPP & 20 TPP & 0/40 & 10/30 & 20/20 & 0/40 & 10/30 & 20/20 & 0/40 & 10/30 & 20/20 \\
 \midrule
 \exhibitrows
 \bottomrule
 \end{tabular*}
-\caption{\textbf{Block diffusion at 40 TPP.} Columns give AR/diffusion splits. We report BPB on 256 held-out documents, averaging three matched seeds at 59M and using one seed at each other size. Next-token scoring masks to the block boundary. Bold marks the lowest loss per size and metric at the precision shown.}
+\caption{\textbf{AR parents and block diffusion on 256 held-out documents.} Lower BPB is better. We score the AR checkpoints causally before conversion. Each diffusion column gives the AR/diffusion split at 40 TPP. Bold marks the best split per size and scoring rule. We average three matched seeds at 59M and use one elsewhere.}
 \label{tab:allocation-summary}
-\end{minipage}\end{table}
+\end{table*}

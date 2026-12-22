@@ -1,5 +1,9 @@
 # Reproducing the NanoDLLM paper
 
+[**NanoDLLM: Comparing Training Recipes for Small Masked Diffusion Language Models**](https://github.com/dll-wu/nanodllm/releases/download/paper-2026-12-22/NanoDLLM.pdf)
+
+Taiqi He and Zhenzhong Lan · Westlake University · December 22, 2026
+
 ## Verify the figures and tables on CPU
 
 From the repository root, with Python 3.11+ and NumPy, run
@@ -8,7 +12,7 @@ From the repository root, with Python 3.11+ and NumPy, run
 python -m paper.companion --check
 ```
 
-The command checks the input hashes, recomputes the statistics and verifies all 83 TeX files against the December 18, 2026 draft snapshot. The collection covers nine figures and 21 tables, followed by historical supplements. To write the exhibits and unrounded `statistics.json`, run `python -m paper.companion --output build/paper-results`. No weights, training data, or network connection are needed. [Results and uncertainty](results.md) · [SHA-256 manifest](companion/manifest.json)
+The command checks the input hashes, recomputes the statistics and verifies all 85 TeX files against the December 22, 2026 preprint. The collection covers ten figures and 22 tables, followed by historical supplements. To write the exhibits and unrounded `statistics.json`, run `python -m paper.companion --output build/paper-results`. No weights, training data, or network connection are needed. [Results and uncertainty](results.md) · [SHA-256 manifest](companion/manifest.json)
 
 ## Train a reference profile
 
